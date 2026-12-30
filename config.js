@@ -1,0 +1,2 @@
+// Alamat backend Google Apps Script (deployment Web app)
+const API_URL='https://script.google.com/macros/s/AKfycbz1h-3bZepsaDaTq4__5OIRuF-JO0nIX92ivMcbNCWONV6TwDt-NqhjCzQ2CBoLE1XY7g/exec';
