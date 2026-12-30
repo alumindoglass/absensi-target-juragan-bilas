@@ -11,3 +11,4 @@ Tampilan aplikasi, dibuka lewat GitHub Pages.
 - Alamat backend ada di `config.js`.
 - Setelah mengubah `style.css`, `app.js`, atau `config.js`, naikkan angka `?v=` di `index.html` supaya HP karyawan memuat versi baru.
 - Jangan simpan PIN, ID Google Sheet, atau data karyawan di repo ini.
+- `trial/` adalah versi latihan. Kodenya sama, datanya di Google Sheet terpisah. Kalau `index.html` berubah, ubah juga `trial/index.html`.

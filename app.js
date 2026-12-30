@@ -585,7 +585,7 @@ const monC=d=>addDays(d,-((parseYmd(d).getDay()+6)%7)),hari=d=>HR[(parseYmd(d).g
 const jdW=w=>S.jd.weeks.find(x=>x.w===w),jdOf=(uid,d)=>{const x=jdW(monC(d));return x&&x.at&&x.isi[uid]?x.isi[uid][HR.indexOf(hari(d))]||'':''};
 const jdTx=v=>v==='L'?'Libur':v?`${shNm(v.split('|')[0])} · ${esc(v.split('|')[1])}`:'Belum diatur',jdJam=v=>v&&v!=='L'?shJam(v.split('|')[0]):'';
 const jdOpt=(v,e)=>`<option value="">${e}</option>`+Object.keys(S.abs.cfg.shift).flatMap(s=>S.abs.cfg.outlet.map(o=>s+'|'+o)).concat('L').map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${jdTx(x)}</option>`).join('');
-const jdBatas=w=>addDays(w,-1)+' '+S.jd.cfg.batas,jdLate=x=>Math.max(0,Math.round((wms(x.at)-wms(jdBatas(x.w)))/6e4));
+const jdBatas=w=>addDays(w,-1)+' '+S.jd.cfg.batas,jdLate=x=>x.w<S.jd.cfg.mulai?0:Math.max(0,Math.round((wms(x.at)-wms(jdBatas(x.w)))/6e4));
 const jdWait=()=>{const ids=staffIds();return S.jd.req.filter(r=>!r.st&&ids.includes(r.uid)).sort((a,b)=>a.date<b.date?-1:1)};
 // Minggu yang harus sudah dikirim atau sudah masuk masa pengingat
 function jdDue(){
@@ -1227,11 +1227,11 @@ $('#app').addEventListener('click',async e=>{
 });
 
 // ---- data ----
-const KEY='jb_level_auth';
+const KEY='jb_level_auth'+(MODE==='trial'?'_trial':'');
 async function call(fn,...args){
   let r,d;
   // text/plain supaya browser tidak mengirim permintaan awal (preflight) yang tidak didukung Apps Script
-  try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args}),credentials:'omit',redirect:'follow'})}catch(e){throw new Error('Tidak tersambung ke server. Cek internet lalu coba lagi.')}
+  try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args,mode:MODE}),credentials:'omit',redirect:'follow'})}catch(e){throw new Error('Tidak tersambung ke server. Cek internet lalu coba lagi.')}
   try{d=await r.json()}catch(e){throw new Error('Server sedang sibuk. Coba lagi sebentar.')}
   if(!d.ok)throw new Error(d.e);
   return d.v;
@@ -1263,8 +1263,16 @@ async function load(){
 setInterval(()=>{if(document.visibilityState==='visible'&&S.auth&&$('#ov').hidden&&!document.activeElement?.matches('input,textarea,select'))load()},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.auth)load()});
 $('#app').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lPin')$('#loginBtn')?.click()});
+// Pita penanda versi trial, atau pemberitahuan sebelum aplikasi asli mulai dipakai
+function pita(){
+  const el=$('#pita'),t=MODE==='trial',ok=today()>=MULAI;
+  document.body.classList.toggle('trial',t);
+  el.innerHTML=t?(ok?'<b>Trial sudah selesai.</b> <a href="../">Buka aplikasi asli</a>':'<b>VERSI TRIAL.</b> Data di sini hanya untuk latihan, tidak masuk ke aplikasi asli.'):ok?'':'<b>Mulai dipakai 1 Januari 2027.</b> Sampai 31 Desember, absen dan target diisi di <a href="trial/">versi trial</a>.';
+  el.hidden=!el.innerHTML;
+}
+document.addEventListener('visibilitychange',pita);
 (()=>{
-  S.init=true;
+  S.init=true;pita();
   try{const a=JSON.parse(localStorage.getItem(KEY)||'null');if(a&&a.id&&a.pin)S.auth=a}catch(e){}
   if(S.auth){render();load()}else{render();loadNames_()}
 })();
