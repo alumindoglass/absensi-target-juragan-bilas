@@ -1,4 +1,4 @@
-# Aplikasi Tes Level Karyawan (frontend)
+# Absensi & Target Juragan Bilas (frontend)
 
 Tampilan aplikasi, dibuka lewat GitHub Pages.
 
