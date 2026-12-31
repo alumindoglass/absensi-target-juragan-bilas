@@ -1004,7 +1004,7 @@ $('#dlg').addEventListener('click',async e=>{
 });
 
 // ---- gaji ----
-const PAYC=[['pokok','Gaji pokok','hari dari 30'],['absen','Absen (kehadiran)','hari'],['makan','Uang makan','hari'],['lembur','Uang lembur','jam'],['makanLembur','Uang makan lembur','kali'],['libur','Lembur hari besar nasional','jam']];
+const PAYC=[['pokok','Gaji pokok','hari dari 30'],['absen','Absen (kehadiran)','hari'],['makan','Uang makan','hari'],['lembur','Uang lembur','jam'],['makanLembur','Uang makan lembur','kali'],['libur','Lembur hari besar nasional','hari']];
 let P=null;
 const payAmt=(k,r,q)=>Math.round(num(r)*num(q)/(k==='pokok'?30:1)); // gaji pokok sebulan dihitung per 30 hari
 const SKILL_RP={gol:50000,level:50000};
@@ -1099,7 +1099,7 @@ function drawPay(){
   const days=monthSum(P.uid,P.m).days;
   h+=`<p class="muted small">Tarif tersimpan untuk bulan berikutnya. Jumlah diisi setiap bulan. Gaji pokok penuh = 30 hari; kalau masuk di tengah bulan, isi jumlah hari yang dibayar.</p>`;
   h+=hdBox();
-  for(const c of PAYC)h+=`<div class="gitem"><div class="cl1"><b>${c[1]}</b><span data-sub="${c[0]}"></span></div><div class="row" style="flex-wrap:nowrap">${inp('rate.'+c[0],d.rate[c[0]],'Tarif (Rp)')}${inp('qty.'+c[0],d.qty[c[0]],c[0]==='pokok'?'Dibayar (hari dari 30)':'Jumlah '+c[2])}</div>${c[0]==='lembur'?(l=>`<div class="small muted">Dari lembur yang di-ACC: ${l.jam} jam dan ${l.makan} kali uang makan.${l.open?` <b>${l.open} pengajuan lembur belum di-ACC.</b>`:''}${l.jam!==num(d.qty.lembur)||l.makan!==num(d.qty.makanLembur)?' <button class="lnk" data-p="lb">Pakai angka ini</button>':''}</div>`)(lbOf(P.uid,P.m)):''}</div>`;
+  for(const c of PAYC)h+=`<div class="gitem"><div class="cl1"><b>${c[1]}</b><span data-sub="${c[0]}"></span></div><div class="row" style="flex-wrap:nowrap">${inp('rate.'+c[0],d.rate[c[0]],'Tarif (Rp)')}${inp('qty.'+c[0],d.qty[c[0]],c[0]==='pokok'?'Dibayar (hari dari 30)':'Jumlah '+c[2])}</div>${c[0]==='lembur'?(l=>`<div class="small muted">Dari lembur yang di-ACC: ${l.jam} jam dan ${l.makan} kali uang makan.${l.open?` <b>${l.open} pengajuan lembur belum di-ACC.</b>`:''}${l.jam!==num(d.qty.lembur)||l.makan!==num(d.qty.makanLembur)?' <button class="lnk" data-p="lb">Pakai angka ini</button>':''}</div>`)(lbOf(P.uid,P.m)):''}${c[0]==='libur'?'<div class="small muted">Tarif per hari. Isi jumlah hari karyawan masuk di hari besar nasional bulan ini, misalnya 1. Kalau tidak ada, kosongkan.</div>':''}</div>`;
   h+=`<div class="gitem"><div class="cl1"><b>Insentif target harian</b><span>${rupiah(P.inc)}</span></div><div class="small muted">Otomatis dari ${days} hari yang diisi karyawan di Target Harian. ${(n=>n?`<b>${n} hari belum di-ACC.</b>`:'')(monthSum(P.uid,P.m).ds.filter(d=>d.st!=='acc').length)}</div></div>`;
   h+=`<div class="gitem"><div class="cl1"><b>Insentif bulanan</b><span>${rupiah(P.bl.rp)}</span></div><div class="small muted">Otomatis kalau total cucian sebulan di atas target. ${bulanNote(P.bl)}.</div></div>`;
   h+=`<div class="gitem"><div class="cl1"><b>Insentif express</b><span>${rupiah(P.ex.rp)}</span></div><div class="small muted">Otomatis dari nota yang diinput karyawan. ${esc(expNote(P.ex))}. ${P.ex.wait?`<b>${P.ex.wait} nota belum dicek.</b>`:''}</div></div>`;
