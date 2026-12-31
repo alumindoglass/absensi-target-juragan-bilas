@@ -143,3 +143,4 @@ body.lock{overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .pita{background:var(--acc);color:var(--accink);text-align:center;padding:10px 16px;font-size:15px;line-height:1.4}.pita a{color:inherit;font-weight:700}
 @media print{body.trial .surat::before{content:'TRIAL, TIDAK BERLAKU';display:block;text-align:center;font-weight:700;border:2px solid;margin-bottom:10px;padding:4px}}
+.spl label{display:flex;align-items:center;gap:10px;min-height:44px}.spl input{width:20px;height:20px;min-height:0;flex:none;margin:0}
