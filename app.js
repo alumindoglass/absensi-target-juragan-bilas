@@ -349,6 +349,7 @@ function vDash(){
   const pend=S.req.filter(r=>ids.includes(r.uid)&&(r.status==='diajukan'||r.status==='dijadwalkan')).length;
   let h=ordBoard()+`<section class="hero"><div class="lvcard"><div class="lvbig">${ids.length}<small>karyawan aktif · ${cnt[0]} belum lulus Level 1</small></div><div class="steps">${[1,2,3].map(l=>`<div class="step ${cnt[l]?'done':''}"><b>${cnt[l]}</b>Level ${l}</div>`).join('')}</div></div>`;
   h+=`<div class="panel"><h2>30 hari terakhir</h2><div class="tiles">${[['Tes dinilai',r30.length],['Tingkat lulus',r30.length?Math.round(r30.filter(r=>r.score>=3).length/r30.length*100)+'%':'–'],['Pelanggaran fatal',r30.filter(r=>r.fatal).length],['Pengajuan menunggu',pend]].map(t=>`<div class="tile"><b>${t[1]}</b><span>${t[0]}</span></div>`).join('')}</div></div></section>`;
+  h+=evBtn();
   if(!ids.length)return h+'<div class="empty">Belum ada karyawan.</div>';
   h+=absBoss();
   const rows=ids.map(id=>{const L=levelOf(id);const nx=Math.min(L+1,3);return{id,L,p:progress(id,nx),nx,s:stats(id)}}).sort((a,b)=>b.L-a.L||b.p.done/b.p.total-a.p.done/a.p.total);
@@ -569,7 +570,7 @@ $('#dlg').addEventListener('click',async e=>{
     const v=$('#abV');if(!v.videoWidth){toast('Kamera belum siap.');return}try{setFoto(shrink(v,v.videoWidth,v.videoHeight),'kamera')}catch(x){toast(msg(x))}return}
   if(a==='send'){
     const sh=$('#abSh')?.value,out=$('#abOut').value,k=A.k;if(k==='masuk'&&!sh){toast('Pilih shift dulu.');return}if(!out){toast('Pilih outlet dulu.');return}
-    const ps=posNow();if(!ps||ps.d>S.abs.cfg.radius){posTxt();toast($('#abL').textContent);return}
+    const ps=posNow();if(!ps||ps.d>S.abs.cfg.radius){lapor('Absen gagal: '+(ps?'lokasi di luar radius '+S.abs.cfg.radius+' m dari outlet '+out:'lokasi HP belum didapat'));posTxt();toast($('#abL').textContent);return}
     b.disabled=true;b.textContent='Mengirim…';
     try{const t=await call('api_absen',S.auth,{k,sh,out,foto:A.foto,lok:ps.la.toFixed(6)+','+ps.lo.toFixed(6)+','+Math.round(ps.ac),src:A.src});closeG();toast(`Absen ${k} tercatat pukul ${jam(t)}.`);await load()}catch(x){toast(msg(x));b.disabled=false;b.textContent='Kirim absen '+k}}
 });
@@ -962,7 +963,7 @@ function vPerf(){
     h+=`<div class="scroll"><table class="stack"><thead><tr><th>Nama</th><th>Capaian</th><th>Hari diisi</th><th>Status</th><th>ACC dan review</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(nm(r.u))}</b></td><td>${r.x.tot} dari ${r.x.tgt} pcs${pBar(r.x.tot,r.x.tgt)}</td><td>${r.x.n}</td><td>${pChip(r.x,k)}</td><td><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${k==='harian'?chkCell(r.x.ds[0]):`<span class="small">${r.x.ds.filter(d=>d.st==='acc').length} dari ${r.x.n} hari di-ACC</span>`}${revCell(taskOf(r.u,k,p)).replace('>Review<','>Review target<')}</div></td></tr>`).join('')}</tbody></table></div></section>`;
     if(k==='bulanan'){S.month=p;h+=vTargetMgr()}
   }
-  if(S.mgr)h+=kpiHtml();
+  if(S.mgr)h+=kpiHtml();h+=evBtn();
   const rp=S.perf.reports.slice().sort((a,b)=>a.at<b.at?1:-1);
   h+=`<section class="sec"><h2>${S.own?'Laporan dari Manajer':'Laporan terkirim ke Owner'}</h2>${rp.length?rp.slice(0,10).map((r,i)=>{const key='rep:'+r.k+r.p;return `<details class="lv" data-key="${key}" ${(key in S.open?S.open[key]:S.own&&i===0)?'open':''}><summary><span>${PK[r.k]} · ${esc(pLabel(r.k,r.p))}</span><span class="chip ${r.late?'c-bad':'c-ok'}">${r.late?'Terlambat':'Tepat waktu'}</span></summary><div style="padding:12px 14px">${repTable(r.rows)}${r.note?`<p>Catatan Manajer: ${esc(r.note)}</p>`:''}<p class="small muted">Dikirim ${esc(r.by)}, ${fdate(r.at.replace(' ','T'))}</p></div></details>`}).join(''):'<div class="empty">Belum ada laporan.</div>'}</section>`;
   return h;
@@ -1210,6 +1211,7 @@ $('#app').addEventListener('click',async e=>{
     if(a==='spbuka')openSp(S.iz.sp.find(x=>x.id===b.dataset.id));
     if(a==='jdgo'){S.tab='jadwal';S.detail=null;S.jw=b.dataset.w;S.jf=null;render();window.scrollTo(0,0)}
     if(a==='jdw'){if(S.jf&&S.jf.dirty&&!sure())return;S.jf=null;S.jw=b.dataset.w;render()}
+    if(a==='eval')openEval();
     if(a==='jdask')openJdAsk(b.dataset.d);
     if(a==='jdcek')openJdCek(S.jd.req.find(x=>x.id===b.dataset.id));
     if(a==='jddel'){if(!sure())return;b.disabled=true;await call('api_jadwalMintaDel',S.auth,b.dataset.id);toast('Permintaan dibatalkan.');await load()}
@@ -1243,6 +1245,99 @@ $('#app').addEventListener('click',async e=>{
     if(a==='deact'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Klik lagi untuk yakin';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Nonaktifkan'}},4000);return}b.disabled=true;await call('api_updateStaff',S.auth,{id:b.dataset.uid,active:false});S.detail=null;toast('Akun dinonaktifkan.');await load()}
   }catch(err){toast(msg(err));b.disabled=false}
 });
+
+// ---- laporan evaluasi: pengguna, Manajer, dan aplikasi ----
+const evBtn=()=>`<section class="sec" id="evSec"><div class="panel"><h2>Laporan evaluasi</h2><p class="muted">Rangkuman pemakaian aplikasi, kinerja karyawan dan Manajer, serta kendala aplikasi${MODE==='trial'?' selama trial':''}.</p><button class="pri" data-act="eval">Buka laporan</button></div></section>`;
+let V=null;
+const EVP=()=>MODE==='trial'?[['semua','Seluruh masa trial']]:[['bulan','Bulan ini'],['7','7 hari terakhir'],['lalu','Bulan lalu'],['90','90 hari terakhir']];
+function evRange(k){
+  const t=tdy(),m=S.perf.cfg.mulai||t,z=MODE==='trial'&&t>=MULAI?addDays(MULAI,-1):t;let s=m,e=z;
+  if(k==='7')s=addDays(t,-6);if(k==='90')s=addDays(t,-89);if(k==='bulan')s=t.slice(0,8)+'01';if(k==='lalu'){e=addDays(t.slice(0,8)+'01',-1);s=e.slice(0,8)+'01'}
+  if(s<m)s=m;return e<s?{s:t,e:t,belum:k==='lalu'?'Belum ada data untuk bulan lalu. Yang tampil adalah hari ini.':`Aplikasi asli mulai dipakai ${fdate(MULAI)}. Laporan ini terisi mulai tanggal itu.`}:{s,e};
+}
+async function openEval(k){
+  const p=k||EVP()[0][0],g=evRange(p),me=V={k:p,...g};
+  openDlg('<div class="ghd"><h2 style="margin:0">Laporan evaluasi</h2><button data-v="close">Tutup</button></div><p class="muted">Menyiapkan laporan…</p>');
+  try{me.x=await call('api_evaluasi',S.auth,{s:g.s,e:g.e})}catch(e){if(V===me){closeG();toast(msg(e))}return}
+  if(V!==me||$('#ov').hidden)return;evHitung(me);evTampil();
+}
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–',dtk=x=>x&&x.n?(x.tot/x.n/1000).toFixed(1).replace('.',',')+' detik':'–';
+function evHitung(v){
+  const {s,e,x}=v,IN=d=>d>=s&&d<=e,ids=staffIds(),days=[];for(let d=s;d<=e;d=addDays(d,1))days.push(d);
+  v.emp=ids.map(u=>{
+    const ab=S.abs.rows.filter(r=>r.uid===u&&IN(r.date)),lt=ab.filter(telat),dy=S.daily.filter(r=>r.uid===u&&IN(r.date)),ex=S.exp.rows.filter(r=>r.uid===u&&IN(r.date)),lg=x.user[u]||{hari:[],akhir:'',isi:0,gagal:0};
+    const on=new Set([...lg.hari,...ab.map(r=>r.date),...dy.map(r=>r.at.slice(0,10)).filter(IN)]);
+    return{u,n:nm(u),hari:on.size,akhir:lg.akhir,gagal:lg.gagal,masuk:ab.length,kosong:ab.filter(r=>r.date<tdy()&&!dayOf(u,r.date)).length,telat:lt.length,mnt:lt.reduce((a,r)=>a+telat(r),0),pulang:ab.filter(r=>!r.end&&r.date<tdy()).length,
+      alpa:days.filter(d=>{const j=jdOf(u,d);return d<tdy()&&j&&j!=='L'&&!absOn(u,d)&&!S.iz.rows.some(r=>r.uid===u&&(r.st==='acc'||!r.st)&&r.k!=='ganti'&&r.s<=d&&r.e>=d)}).length,izin:days.filter(d=>izOn(u,d)).length,
+      isi:dy.length,capai:dy.filter(r=>r.qty>=TARGET).length,pcs:dy.reduce((a,r)=>a+r.qty,0),exp:ex.filter(r=>r.st!=='tolak').reduce((a,r)=>a+r.qty,0),
+      lembur:S.lb.rows.filter(r=>r.uid===u&&IN(r.date)&&r.st==='acc').reduce((a,r)=>a+r.min,0),sp:S.iz.sp.filter(r=>r.uid===u&&spIsSP(r)&&!r.off&&IN(r.d)).length,lv:LVNAME[levelOf(u)],gol:curGol(u)?golLabel(curGol(u)):'Selesai',lulus:S.res.filter(r=>r.uid===u&&r.score>=3&&IN(r.date)).length};
+  });
+  const tepat=a=>{const q=a.filter(t=>IN(t.due)&&(t.done||t.due<tdy()));return[q.filter(t=>t.done&&t.done<=t.due).length,q.length]};
+  const mg=S.jd.weeks.filter(w=>w.at&&w.w>=S.jd.cfg.mulai&&IN(addDays(w.w,-1))),mt=jdDue().filter(d=>d.late&&IN(addDays(d.w,-1))).length;
+  const nt=t=>t[1]?`${t[0]} dari ${t[1]} (${pct(...t)})`:'Belum ada yang jatuh tempo';
+  v.mgr=[['ACC target dan review tepat waktu',nt(tepat([...S.perf.tasks,...chkRows().map(d=>({due:chkDue(d),done:d.st?d.cat.slice(0,10):''}))]))],['Laporan ke Owner tepat waktu',nt(tepat(S.perf.reps))],['Jadwal mingguan dikirim tepat waktu',nt([mg.filter(w=>!jdLate(w)).length,mg.length+mt])]];
+  v.wait=[['Target harian belum di-ACC',chkRows().filter(d=>!d.st).length],['Pengerjaan express belum dicek',expWait().length],['Pengajuan lembur',lbWait().length],['Izin, cuti, dan sakit',izWait().length],['Permintaan ubah jadwal',jdWait().length],['Pengajuan tes level',S.req.filter(r=>ids.includes(r.uid)&&(r.status==='diajukan'||r.status==='dijadwalkan')).length]];
+  const F=(n,a)=>[n,a.length,new Set(a.map(r=>r.uid).filter(u=>ids.includes(u))).size],mk=t=>ymd(new Date(t||0));
+  v.fit=[F('Absensi selfie',S.abs.rows.filter(r=>IN(r.date))),F('Target harian',S.daily.filter(r=>IN(r.date))),[...F('Order express masuk',S.exp.ords.filter(o=>IN(o.rec.slice(0,10)))).slice(0,2),null],F('Pengerjaan express',S.exp.rows.filter(r=>IN(r.date))),F('Pengajuan lembur',S.lb.rows.filter(r=>IN(r.date))),F('Izin, cuti, dan sakit',S.iz.rows.filter(r=>IN(r.at?r.at.slice(0,10):r.s))),F('Permintaan ubah jadwal',S.jd.req.filter(r=>IN(r.at.slice(0,10)))),F('Pengajuan tes level',S.req.filter(r=>IN(mk(r.created)))),F('Hasil tes dinilai',S.res.filter(r=>IN(r.date)))];
+  const U=Object.values(x.user),sis=x.galat.filter(g=>/^(SISTEM|HALAMAN): /.test(g.m)),pin=x.galat.filter(g=>/^AUTH:|PIN salah/.test(g.m)),tl=x.galat.filter(g=>!sis.includes(g)&&!pin.includes(g)),jml=a=>a.reduce((q,g)=>q+g.n,0);
+  v.boss=S.staff.filter(q=>q.active!==false&&q.role==='Manajer').map(q=>q.id).concat(S.own?[S.me]:[]).filter((q,i,a)=>a.indexOf(q)===i).map(q=>({n:nm(q),...(x.user[q]||{hari:[],akhir:'',gagal:0})}));
+  v.app=[['Input yang berhasil',U.reduce((a,u)=>a+u.isi,0)],['Input yang ditolak aplikasi',jml(tl)],['Salah PIN',jml(pin)],['Gangguan sistem',jml(sis)],['Rata-rata waktu server saat membuka',dtk(x.ms.buka)],['Rata-rata waktu server saat menyimpan',dtk(x.ms.isi)],['Data yang dihapus Manajer atau Owner',x.hapus]];
+  v.err=[...sis.map(g=>['Gangguan',g]),...tl.map(g=>['Ditolak',g]),...pin.map(g=>['PIN',g])].map(([k,g])=>[k,g.m.replace(/^(SISTEM|HALAMAN|AUTH): /,''),g.n,g.u]);
+  // Catatan otomatis
+  const L=a=>a.map(q=>q.n).join(', '),c=[],E=v.emp,add=(a,t)=>{if(a.length)c.push(`${t}: ${L(a)}.`)};
+  if(!E.length)c.push('Belum ada akun karyawan. Manajer perlu membuatnya di menu Karyawan.');
+  add(E.filter(q=>!q.hari),'Belum pernah memakai aplikasi di periode ini');add(E.filter(q=>q.hari&&!q.masuk),'Sudah membuka aplikasi tetapi belum pernah absen');add(E.filter(q=>q.kosong),'Ada hari masuk yang target hariannya tidak diisi');add(E.filter(q=>q.telat>=S.iz.cfg.telat),`Terlambat ${S.iz.cfg.telat} kali atau lebih`);add(E.filter(q=>q.alpa),'Dijadwalkan masuk tetapi tidak absen dan tidak ada izin');add(E.filter(q=>q.pulang),'Pernah lupa absen pulang');add(E.filter(q=>!startOf(q.u)),'Tanggal mulai kerja belum diisi Manajer');
+  const w=v.wait.filter(q=>q[1]);if(w.length)c.push('Menunggu Manajer: '+w.map(q=>`${q[0][0].toLowerCase()+q[0].slice(1)} ${q[1]}`).join(', ')+'.');
+  const no=v.fit.filter(q=>!q[1]).map(q=>q[0].toLowerCase());if(E.length&&no.length)c.push('Fitur yang belum dipakai di periode ini: '+no.join(', ')+'.');
+  if(sis.length)c.push(`Ada ${jml(sis)} gangguan sistem. Kirim laporan ini ke pembuat aplikasi supaya diperiksa.`);if(tl[0]&&tl[0].n>=3)c.push(`Penolakan paling sering (${tl[0].n} kali): "${tl[0].m}"`);
+  if(x.ms.buka&&x.ms.buka.tot/x.ms.buka.n>6000)c.push('Aplikasi terasa lambat saat dibuka, rata-rata lebih dari 6 detik di server.');
+  v.cat=c.length?c:['Tidak ada yang perlu perhatian khusus di periode ini.'];
+}
+const evJam=t=>t?fdate(t.slice(0,10))+', '+jam(t)+' WIB':'Belum tercatat';
+const evTab=(h,r)=>`<div class="scroll"><table class="stack"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(x=>`<tr>${x.map((c,i)=>`<td>${i?esc(c):`<b>${esc(c)}</b>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function evTampil(){
+  const v=V,E=v.emp,t=(f)=>E.reduce((a,q)=>a+q[f],0),per=v.s===v.e?fdate(v.s):fdate(v.s)+' – '+fdate(v.e);
+  const h=(a,b='')=>`<section class="sec"><h3>${a}</h3>${b}</section>`,ada=E.length?'':'<div class="empty">Belum ada karyawan.</div>';
+  openDlg(`<div class="lap"><div class="ghd noprint"><h2 style="margin:0">Laporan evaluasi</h2><button data-v="close">Tutup</button></div><div class="row noprint" style="margin:14px 0;align-items:end"><div><label class="f" for="evP">Periode</label><select id="evP">${EVP().map(([k,l])=>`<option value="${k}" ${k===v.k?'selected':''}>${l}</option>`).join('')}</select></div><button class="pri" data-v="print">Cetak atau simpan PDF</button><button data-v="xlsx">Unduh Excel</button></div>
+<div class="lapj"><b>Laporan evaluasi Absensi &amp; Target Juragan Bilas</b><span>${MODE==='trial'?'Versi trial':'Aplikasi asli'} · ${per}</span><span class="small muted">Dibuat ${evJam(S.exp.now?wfm(nowW()):'')} oleh ${esc(nm(S.me))}</span></div>${v.belum?`<div class="note">${v.belum}</div>`:''}
+${h('Yang perlu diperhatikan',`<ul>${v.cat.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`)}
+${h('Ringkasan',tiles([['Karyawan memakai aplikasi',E.filter(q=>q.hari).length+' dari '+E.length],['Hari masuk tercatat',t('masuk')],['Absen tepat waktu',pct(t('masuk')-t('telat'),t('masuk'))],['Isian yang capai target',pct(t('capai'),t('isi'))],['Total cucian',t('pcs')+' pcs'],['Total express',t('exp')+' pcs']]))}
+${h('1. Pemakaian oleh karyawan',ada||evTab(['Nama','Hari aktif','Terakhir membuka','Input ditolak'],E.map(q=>[q.n,q.hari,evJam(q.akhir),q.gagal])))}
+${h('2. Kehadiran',ada||evTab(['Nama','Masuk','Terlambat','Tanpa keterangan','Izin','Lupa absen pulang'],E.map(q=>[q.n,q.masuk+' hari',q.telat?`${q.telat} kali, ${lama(q.mnt).trim()}`:'0',q.alpa+' hari',q.izin+' hari',q.pulang+' kali'])))}
+${h('3. Hasil kerja',ada||evTab(['Nama','Target diisi','Capai target','Cucian','Express','Lembur','Level','SP'],E.map(q=>[q.n,q.isi+' hari',q.capai+' hari',q.pcs+' pcs',q.exp+' pcs',q.lembur?lama(q.lembur).trim():'0',q.lv+', '+q.gol,q.sp])))}
+${h('4. Manajer dan Owner',evTab(['Tugas Manajer','Hasil'],v.mgr)+evTab(['Menunggu Manajer saat ini','Jumlah'],v.wait)+evTab(['Akun','Hari membuka','Terakhir membuka'],v.boss.map(q=>[q.n,q.hari.length,evJam(q.akhir)])))}
+${h('5. Fitur aplikasi',evTab(['Fitur','Jumlah data','Dipakai oleh'],v.fit.map(q=>[q[0],q[1]||'Belum dipakai',q[2]===null?'–':`${q[2]} dari ${E.length} karyawan`])))}
+${h('6. Kelancaran aplikasi',evTab(['Ukuran','Nilai'],v.app)+(v.err.length?evTab(['Pesan yang muncul ke pengguna','Jenis','Berapa kali','Orang'],v.err.map(q=>[q[1],q[0],q[2],q[3]])):'<p class="muted">Tidak ada pesan gagal yang tercatat.</p>'))}
+<p class="small muted">Pemakaian dan kendala tercatat ${v.x.mulai?'sejak '+evJam(v.x.mulai):'mulai versi ini dipasang'}. Sebelum itu, hari aktif dihitung dari absen dan target harian saja. Isi gaji tidak ada di laporan ini.</p></div>`);
+}
+// File .xlsx dibuat langsung di browser: beberapa lembar, tanpa layanan luar
+function xlsx(sheets){
+  const te=new TextEncoder(),X=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),col=i=>i>25?col(Math.floor(i/26)-1)+col(i%26):String.fromCharCode(65+i),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',M='http://schemas.openxmlformats.org/',W=M+'spreadsheetml/2006/main',R=M+'officeDocument/2006/relationships',P=M+'package/2006/';
+  const f=[['[Content_Types].xml',`${H}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels',`${H}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',`${H}<workbook xmlns="${W}" xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${X(s.n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="${P}relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',`${H}<styleSheet xmlns="${W}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf fontId="1" applyFont="1" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+  ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,`${H}<worksheet xmlns="${W}"><cols>${Array.from({length:Math.max(...s.r.map(r=>r.length))},(_,c)=>`<col min="${c+1}" max="${c+1}" width="${Math.min(60,Math.max(...s.r.map(r=>String(r[c]??'').length))+3)}" customWidth="1"/>`).join('')}</cols><sheetData>${s.r.map((r,y)=>`<row r="${y+1}">${r.map((c,x)=>typeof c==='number'?`<c r="${col(x)}${y+1}"><v>${c}</v></c>`:`<c r="${col(x)}${y+1}" t="inlineStr"${y?'':' s="1"'}><is><t xml:space="preserve">${X(c)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`])];
+  const T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^n>>>1:n>>>1;return n>>>0}),crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^c>>>8;return~c>>>0};
+  const out=[],cd=[];let off=0;const rec=(n,a)=>{const d=new DataView(new ArrayBuffer(n));let p=0;for(const [z,v] of a){z===2?d.setUint16(p,v,true):d.setUint32(p,v,true);p+=z}return new Uint8Array(d.buffer)};
+  for(const [n,t] of f){const N=te.encode(n),D=te.encode(t),c=[[2,20],[2,0],[2,0],[2,0],[2,33],[4,crc(D)],[4,D.length],[4,D.length],[2,N.length],[2,0]];out.push(rec(30,[[4,0x04034b50],...c]),N,D);cd.push(rec(46,[[4,0x02014b50],[2,20],...c,[2,0],[2,0],[2,0],[4,0],[4,off]]),N);off+=30+N.length+D.length}
+  const L=cd.reduce((a,b)=>a+b.length,0);return new Blob([...out,...cd,rec(22,[[4,0x06054b50],[2,0],[2,0],[2,f.length],[2,f.length],[4,L],[4,off],[2,0]])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function evUnduh(){
+  const v=V,s=[{n:'Ringkasan',r:[['Laporan evaluasi Absensi & Target Juragan Bilas'],[MODE==='trial'?'Versi trial':'Aplikasi asli'],['Periode',fdate(v.s)+' - '+fdate(v.e)],[],['Yang perlu diperhatikan'],...v.cat.map(c=>[c])]},
+    {n:'Karyawan',r:[['Nama','Hari aktif','Terakhir membuka','Input ditolak','Hari masuk','Kali terlambat','Menit terlambat','Tanpa keterangan (hari)','Izin (hari)','Lupa absen pulang','Target diisi (hari)','Capai target (hari)','Cucian (pcs)','Express (pcs)','Lembur (menit)','Level','Golongan','Ceklis lulus','SP'],...v.emp.map(q=>[q.n,q.hari,evJam(q.akhir),q.gagal,q.masuk,q.telat,q.mnt,q.alpa,q.izin,q.pulang,q.isi,q.capai,q.pcs,q.exp,q.lembur,q.lv,q.gol,q.lulus,q.sp])]},
+    {n:'Manajer',r:[['Tugas Manajer','Hasil'],...v.mgr,[],['Menunggu Manajer saat ini','Jumlah'],...v.wait,[],['Akun','Hari membuka','Terakhir membuka'],...v.boss.map(q=>[q.n,q.hari.length,evJam(q.akhir)])]},
+    {n:'Aplikasi',r:[['Fitur','Jumlah data','Karyawan yang memakai'],...v.fit.map(q=>[q[0],q[1],q[2]===null?'':q[2]]),[],['Kelancaran','Nilai'],...v.app,[],['Pesan yang muncul ke pengguna','Jenis','Berapa kali','Orang'],...v.err.map(q=>[q[1],q[0],q[2],q[3]])]}];
+  const a=document.createElement('a');a.href=URL.createObjectURL(xlsx(s));a.download=`Laporan evaluasi ${MODE==='trial'?'trial ':''}${v.s} sampai ${v.e}.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+}
+$('#dlg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b||!V)return;const a=b.dataset.v;if(a==='close'){V=null;closeG()}if(a==='print')window.print();if(a==='xlsx')try{evUnduh();toast('Laporan Excel diunduh.')}catch(x){toast('File tidak bisa dibuat. Pakai Cetak atau simpan PDF.')}});
+$('#dlg').addEventListener('change',e=>{if(e.target.id==='evP')openEval(e.target.value)});
+// Gangguan halaman dicatat untuk laporan evaluasi, paling banyak 5 per sekali buka
+const galat=new Set();
+function lapor(m){m=String(m||'').slice(0,180);if(!m||!S.auth||galat.has(m)||galat.size>=5)return;galat.add(m);call('api_galat',S.auth,{m}).catch(()=>{})}
+window.addEventListener('error',e=>{if(e.message&&e.message!=='Script error.'&&!/ResizeObserver/.test(e.message))lapor(e.message+(e.lineno?' (baris '+e.lineno+')':''))});
+window.addEventListener('unhandledrejection',e=>lapor((e.reason&&e.reason.message)||e.reason));
 
 // ---- data ----
 const KEY='jb_level_auth'+(MODE==='trial'?'_trial':'');

@@ -144,3 +144,5 @@ body.lock{overflow:hidden}
 .pita{background:var(--acc);color:var(--accink);text-align:center;padding:10px 16px;font-size:15px;line-height:1.4}.pita a{color:inherit;font-weight:700}
 @media print{body.trial .surat::before{content:'TRIAL, TIDAK BERLAKU';display:block;text-align:center;font-weight:700;border:2px solid;margin-bottom:10px;padding:4px}}
 .spl label{display:flex;align-items:center;gap:10px;min-height:44px}.spl input{width:20px;height:20px;min-height:0;flex:none;margin:0}
+.lapj{display:flex;flex-direction:column;gap:3px;padding:12px 0;border-bottom:2px solid var(--ink)}.lapj b{font-size:19px}.lap .sec{margin-top:22px}.lap ul{margin:0;padding-inline-start:20px}.lap li{margin-bottom:6px}.lap .scroll+.scroll{margin-top:14px}
+@media print{.lap{font-size:12px;line-height:1.4}.lap .lapj{padding-top:0}.lap h3{font-size:15px;margin:0 0 6px;break-after:avoid}.lap .sec{margin-top:16px}.lap td,.lap th{font-size:11.5px;padding:4px 6px}.lap tr,.lap .tile{break-inside:avoid}.lap .scroll{overflow:visible}.lap .tile{padding:8px}.lap .tile b{font-size:18px}}
