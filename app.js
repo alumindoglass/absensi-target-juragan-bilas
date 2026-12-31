@@ -1033,15 +1033,17 @@ function payCalc(d,inc,sk,m,bl,ex,pt){const base=PAYC.reduce((a,c)=>a+payAmt(c[0
 // Kehadiran sebulan dari absensi dan menu Izin & SP, dihitung di server
 const hdOf=(uid,m)=>(S.pay.auto&&S.pay.auto[uid]||{})[m];
 const tgls=a=>a.map(d=>+d.slice(8)).join(', ');
-const hdBeda=(d,x)=>x.pokok!==num(d.qty.pokok)||(x.penuh&&(x.masuk!==num(d.qty.absen)||x.masuk!==num(d.qty.makan)));
-function hdIsi(qty,x){qty.pokok=x.pokok;if(x.penuh)qty.absen=qty.makan=x.masuk}
+const hdBeda=(d,x)=>x.pokok!==num(d.qty.pokok)||x.masuk!==num(d.qty.absen)||x.masuk!==num(d.qty.makan)||x.libur!==num(d.qty.libur);
+function hdIsi(qty,x){qty.pokok=x.pokok;qty.absen=qty.makan=x.masuk;qty.libur=x.libur}
+// Jumlah otomatis: absensi, Special day, izin, dan lembur yang di-ACC
+function payAuto(uid,m){const l=lbOf(uid,m),q={lembur:l.jam,makanLembur:l.makan},x=hdOf(uid,m);if(x)hdIsi(q,x);return q}
 const hdNote=x=>[`Masuk ${x.masuk} hari`,...hdIz(x)].join(', ');
 const hdIz=x=>[x.cuti&&`cuti ${x.cuti} hari`,x.izin&&`izin dibayar ${x.izin} hari`,x.sakit&&`sakit ${x.sakit} hari`,x.tb.length&&`izin tidak dibayar ${x.tb.length} hari (tanggal ${tgls(x.tb)})`,x.alpa.length&&`tanpa keterangan ${x.alpa.length} hari (tanggal ${tgls(x.alpa)})`].filter(Boolean);
 // Di slip, tanpa keterangan hanya ditulis kalau Manajer memang memotongnya
 const hdSlip=d=>hdIz({...d.iz,alpa:num(d.qty.pokok)<=d.iz.pokok?d.iz.alpa:[]}).join(', ');
 function hdBox(){
   const x=hdOf(P.uid,P.m);if(!x)return'';const n=x.tb.length+x.alpa.length,l=[];
-  if(!x.penuh)l.push(x.mulai?`Absensi di aplikasi baru dipakai sejak ${fdate(x.mulai)}, jadi hari absen dan uang makan bulan ini diisi sendiri.`:'Absensi di aplikasi belum dipakai, jadi hari absen dan uang makan diisi sendiri.');
+  if(!x.penuh)l.push(x.mulai?`Absensi di aplikasi baru dipakai sejak ${fdate(x.mulai)}, jadi hari kerja sebelum itu belum terhitung. Tambahkan sendiri kalau perlu.`:'Belum ada absensi di aplikasi, jadi hari absen dan uang makan masih 0.');
   if(n)l.push(`<b>Gaji pokok dipotong ${n} hari dari 30.</b>${x.alpa.length?' Tanyakan dulu soal hari tanpa keterangan, siapa tahu karyawannya masuk tetapi lupa absen.':''}`);
   if(x.tanpa.length)l.push(`<b>Sakit tanpa surat dokter ${x.tanpa.length} hari</b> (tanggal ${tgls(x.tanpa)}) belum dipotong. <button class="lnk" data-p="tanpa">Potong ${x.tanpa.length} hari</button>`);
   if(x.wait.length)l.push(`<b>Pengajuan untuk ${x.wait.length} hari belum dijawab</b> (tanggal ${tgls(x.wait)}). Jawab dulu di menu Izin & SP.`);
@@ -1049,8 +1051,11 @@ function hdBox(){
 }
 function payDraft(uid,m){
   const s=slipOf(uid,m),r=rateOf(uid);
-  if(s)return{rate:{...s.d.rate},qty:{...s.d.qty},bonus:s.d.bonus||0,bonusNote:s.d.bonusNote||'',kasbon:s.d.kasbon||0,denda:s.d.denda||0,note:s.d.note||''};
-  const rate={},qty={};for(const c of PAYC){rate[c[0]]=(r&&r.rate[c[0]])||0;qty[c[0]]=0}qty.pokok=30;const l=lbOf(uid,m);qty.lembur=l.jam;qty.makanLembur=l.makan;const x=hdOf(uid,m);if(x)hdIsi(qty,x);
+  if(s){
+    // Draf mengikuti absensi terbaru, kecuali angka yang sudah diubah Manajer
+    const qty={...s.d.qty},rate=PAYC.some(c=>num(s.d.rate[c[0]]))?{...s.d.rate}:{...((r&&r.rate)||{})},o=s.d.auto||{},q=payAuto(uid,m);if(s.status!=='final')for(const k in q)if(o[k]!==undefined&&num(o[k])===num(qty[k]))qty[k]=q[k];
+    return{rate,qty,bonus:s.d.bonus||0,bonusNote:s.d.bonusNote||'',kasbon:s.d.kasbon||0,denda:s.d.denda||0,note:s.d.note||''}}
+  const rate={},qty={};for(const c of PAYC){rate[c[0]]=(r&&r.rate[c[0]])||0;qty[c[0]]=0}qty.pokok=30;Object.assign(qty,payAuto(uid,m));
   return{rate,qty,bonus:0,bonusNote:'',kasbon:0,denda:0,note:''};
 }
 function incOf(uid,m){const s=slipOf(uid,m);return s&&s.status==='final'?s.incentive:monthSum(uid,m).bonus}
@@ -1097,9 +1102,9 @@ function drawPay(){
   if(s&&s.status==='final'){$('#dlg').innerHTML=h+slipHtml(s)+`<div class="gfoot"><div class="small muted">Slip final, terlihat oleh karyawan.</div><button data-p="reopen">Buka lagi untuk diubah</button></div>`;return}
   const inp=(k,v,l)=>`<div><label class="f" for="p-${k}">${l}</label><input id="p-${k}" data-pk="${k}" type="number" inputmode="decimal" min="0" step="any" value="${v||''}" placeholder="0"></div>`;
   const days=monthSum(P.uid,P.m).days;
-  h+=`<p class="muted small">Tarif tersimpan untuk bulan berikutnya. Jumlah diisi setiap bulan. Gaji pokok penuh = 30 hari; kalau masuk di tengah bulan, isi jumlah hari yang dibayar.</p>`;
-  h+=hdBox();
-  for(const c of PAYC)h+=`<div class="gitem"><div class="cl1"><b>${c[1]}</b><span data-sub="${c[0]}"></span></div><div class="row" style="flex-wrap:nowrap">${inp('rate.'+c[0],d.rate[c[0]],'Tarif (Rp)')}${inp('qty.'+c[0],d.qty[c[0]],c[0]==='pokok'?'Dibayar (hari dari 30)':'Jumlah '+c[2])}</div>${c[0]==='lembur'?(l=>`<div class="small muted">Dari lembur yang di-ACC: ${l.jam} jam dan ${l.makan} kali uang makan.${l.open?` <b>${l.open} pengajuan lembur belum di-ACC.</b>`:''}${l.jam!==num(d.qty.lembur)||l.makan!==num(d.qty.makanLembur)?' <button class="lnk" data-p="lb">Pakai angka ini</button>':''}</div>`)(lbOf(P.uid,P.m)):''}${c[0]==='libur'?'<div class="small muted">Tarif per hari. Isi jumlah hari karyawan masuk di hari besar nasional bulan ini, misalnya 1. Kalau tidak ada, kosongkan.</div>':''}</div>`;
+  h+=`<p class="muted small">Tarif dan jumlah terisi otomatis dari absensi, jadwal, izin, dan lembur yang di-ACC. Ubah hanya kalau ada yang tidak sesuai. Karyawan yang mulai bekerja di tengah bulan: isi sendiri hari gaji pokok yang dibayar.</p>`;
+  h+=hdBox();const x=hdOf(P.uid,P.m);
+  for(const c of PAYC)h+=`<div class="gitem"><div class="cl1"><b>${c[1]}</b><span data-sub="${c[0]}"></span></div><div class="row" style="flex-wrap:nowrap">${inp('rate.'+c[0],d.rate[c[0]],'Tarif (Rp)')}${inp('qty.'+c[0],d.qty[c[0]],c[0]==='pokok'?'Dibayar (hari dari 30)':'Jumlah '+c[2])}</div>${c[0]==='lembur'?(l=>`<div class="small muted">Dari lembur yang di-ACC: ${l.jam} jam dan ${l.makan} kali uang makan.${l.open?` <b>${l.open} pengajuan lembur belum di-ACC.</b>`:''}${l.jam!==num(d.qty.lembur)||l.makan!==num(d.qty.makanLembur)?' <button class="lnk" data-p="lb">Pakai angka ini</button>':''}</div>`)(lbOf(P.uid,P.m)):''}${c[0]==='libur'?`<div class="small muted">Tarif per hari. Otomatis dari hari Special day di jadwal yang dihadiri karyawan${x?`: ${x.libur} hari`:''}.</div>`:(c[0]==='absen'||c[0]==='makan')&&x?`<div class="small muted">Otomatis dari absensi: ${x.masuk} hari masuk.</div>`:''}</div>`;
   h+=`<div class="gitem"><div class="cl1"><b>Insentif target harian</b><span>${rupiah(P.inc)}</span></div><div class="small muted">Otomatis dari ${days} hari yang diisi karyawan di Target Harian. ${(n=>n?`<b>${n} hari belum di-ACC.</b>`:'')(monthSum(P.uid,P.m).ds.filter(d=>d.st!=='acc').length)}</div></div>`;
   h+=`<div class="gitem"><div class="cl1"><b>Insentif bulanan</b><span>${rupiah(P.bl.rp)}</span></div><div class="small muted">Otomatis kalau total cucian sebulan di atas target. ${bulanNote(P.bl)}.</div></div>`;
   h+=`<div class="gitem"><div class="cl1"><b>Insentif express</b><span>${rupiah(P.ex.rp)}</span></div><div class="small muted">Otomatis dari nota yang diinput karyawan. ${esc(expNote(P.ex))}. ${P.ex.wait?`<b>${P.ex.wait} nota belum dicek.</b>`:''}</div></div>`;
@@ -1122,7 +1127,7 @@ $('#dlg').addEventListener('click',async e=>{
   const lbl=b.textContent;b.disabled=true;
   try{
     if(a==='reopen')await call('api_payReopen',S.auth,P.uid,P.m);
-    else await call('api_paySave',S.auth,{uid:P.uid,month:P.m,...P.d,final:a==='final'});
+    else await call('api_paySave',S.auth,{uid:P.uid,month:P.m,...P.d,auto:payAuto(P.uid,P.m),final:a==='final'});
     toast(a==='reopen'?'Slip dibuka lagi sebagai draf.':a==='final'?'Slip difinalkan.':'Draf tersimpan.');closeG();await load();
   }catch(err){toast(msg(err));b.disabled=false;b.textContent=lbl}
 });
