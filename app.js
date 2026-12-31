@@ -113,16 +113,16 @@ function render(){
   if(!S.auth){$('#who').textContent='';$('#tabs').innerHTML='';document.body.classList.remove('hasnav');if(!$('#login'))app.innerHTML=vLogin();return}
   const ready=S.loaded.req&&S.loaded.res;
   $('#who').textContent=(S.mgr?'Manajer':S.own?'Owner':'Karyawan')+(S.me?' · '+nm(S.me):'');
-  const pend=S.req.filter(r=>r.status==='diajukan'||r.status==='dijadwalkan').length;const tabs=S.view!=='mgr'?[['home','Menu',ordOpen().length+spNew().length],['tes','Tes Level'],['target','Target Harian'],['pay','Gaji Saya']]:S.own?[['dash','Dashboard',ordOpen().length],['target','Performa',openWork().length],['jadwal','Jadwal',jdDue().length],['lembur','Lembur'],['izin','Izin & SP',izWait().length+spIngat().n],['pay','Gaji'],['staff','Karyawan'],['guide','Panduan']]:[['req','Pengajuan',pend],['dash','Dashboard',ordOpen().length],['target','Performa',openWork().length+expWait().length],['jadwal','Jadwal',jdDue().length+jdWait().length],['lembur','Lembur',lbWait().length],['izin','Izin & SP',izWait().length+spIngat().n],['pay','Gaji'],['staff','Karyawan'],['guide','Panduan']];
+  const pend=S.req.filter(r=>r.status==='diajukan'||r.status==='dijadwalkan').length;const tabs=S.view!=='mgr'?[['home','Menu',ordOpen().length+spNew().length],['tes','Tes Level'],['target','Target Harian'],['pay','Gaji Saya']]:S.own?[['dash','Dashboard',ordOpen().length],['target','Performa',openWork().length],['jadwal','Jadwal',jdDue().length],['lembur','Lembur'],['izin','Izin & SP',izWait().length+spIngat().n],['pay','Gaji'],['kasbon','Kasbon',kbWait().length],['staff','Karyawan'],['guide','Panduan']]:[['req','Pengajuan',pend],['dash','Dashboard',ordOpen().length],['target','Performa',openWork().length+expWait().length],['jadwal','Jadwal',jdDue().length+jdWait().length],['lembur','Lembur',lbWait().length],['izin','Izin & SP',izWait().length+spIngat().n],['pay','Gaji'],['staff','Karyawan'],['guide','Panduan']];
   let th=tabs.map(t=>`<button data-tab="${t[0]}" aria-current="${S.tab===t[0]}">${esc(t[1])}${t[2]?`<span class="badge">${t[2]}</span>`:''}</button>`).join('');
   th+=`<button data-act="logout">Keluar</button>`;
   $('#tabs').innerHTML=th;document.body.classList.toggle('hasnav',!!th);
   const keepScroll=window.scrollY;
   let h=S.stale?'<div class="note">Koneksi bermasalah, tampilan mungkin belum terbaru. Data dicoba lagi otomatis.</div>':'';
   if(!ready){app.innerHTML=h+'<p class="muted">Memuat data…</p>';return}
-  h+=jdAlert()+spAlert()+ordAlert();
-  if(S.view==='mgr'){h+=S.detail?vDetail(S.detail):S.tab==='hapus'&&S.hp?vHapus():S.tab==='staff'?vStaff():S.tab==='guide'?vGuide():S.tab==='dash'?vDash():S.tab==='target'?vPerf():S.tab==='lembur'?lbBoss():S.tab==='jadwal'?vJadwal():S.tab==='izin'?vIzin():S.tab==='pay'?vPayMgr():vReqs();if(!S.detail)h+=hpLink()}
-  else h+=(['home','target','express','pay','info'].includes(S.tab)?potNote():'')+(S.tab==='tes'?vEmp():S.tab==='target'?vTarget():S.tab==='pay'?vPayMine():S.tab==='info'?vInfo():S.tab==='express'?vExpress():S.tab==='absen'?vAbsen():S.tab==='lembur'?vLembur():S.tab==='jadwal'?vJadwalEmp():S.tab==='izin'?vIzin():vHome());
+  h+=jdAlert()+spAlert()+ordAlert()+kbAlert();
+  if(S.view==='mgr'){h+=S.detail?vDetail(S.detail):S.tab==='hapus'&&S.hp?vHapus():S.tab==='staff'?vStaff():S.tab==='guide'?vGuide():S.tab==='dash'?vDash():S.tab==='target'?vPerf():S.tab==='lembur'?lbBoss():S.tab==='jadwal'?vJadwal():S.tab==='izin'?vIzin():S.tab==='pay'?vPayMgr():S.tab==='kasbon'&&S.own?kbBoss():vReqs();if(!S.detail)h+=hpLink()}
+  else h+=(['home','target','express','pay','info'].includes(S.tab)?potNote():'')+(S.tab==='tes'?vEmp():S.tab==='target'?vTarget():S.tab==='pay'?vPayMine():S.tab==='info'?vInfo():S.tab==='express'?vExpress():S.tab==='absen'?vAbsen():S.tab==='lembur'?vLembur():S.tab==='jadwal'?vJadwalEmp():S.tab==='izin'?vIzin():S.tab==='kasbon'?vKasbon():vHome());
   const sel=[...document.querySelectorAll('#app .pick input:checked')].map(x=>x.value);
   const draft={pref:$('#pref')?.value,note:$('#rnote')?.value,dnote:$('#dNote')?.value,dday:$('#dDay')?.value,x:[].map(i=>[i,$(i)?.value])};
   app.innerHTML=h;
@@ -166,7 +166,7 @@ function monthOpts(){const set=new Set([tdy().slice(0,7),...S.daily.concat(S.exp
 function monthSel(){const m=curMonth();return `<label class="f" for="mSel">Bulan</label><select id="mSel" style="max-width:240px">${monthOpts().map(x=>`<option value="${x}" ${x===m?'selected':''}>${monthLabel(x)}</option>`).join('')}</select>`}
 function vHome(){
   const t=dayOf(S.me,tdy());const q=t?t.qty:0;const L=levelOf(S.me);
-  return izNote()+fixNote()+`<h2>Halo, ${esc(nm(S.me))}</h2>`+absCard()+jdCard()+lbCard()+ordBoard()+`<section class="sec"><p class="muted">Pilih menu.</p><div class="menu2"><button class="pri" data-act="go" data-to="tes">Tes Level Karyawan<small>${esc(LVNAME[L])} · ${esc(posLabel(S.me))}</small></button><button class="acc" data-act="go" data-to="target">Target Harian Karyawan<small>Hari ini: ${t?q+' dari '+TARGET+' pcs':'belum diisi'}${bonusOf(q)?' · insentif '+rupiah(bonusOf(q)):''}</small></button><button data-act="go" data-to="express">Order Express<small>${(x=>x.q?`${x.q} pcs bulan ini · insentif ${rupiah(x.rp)}`:'Input order masuk dan pengerjaan')(expOf(S.me,tdy().slice(0,7)))}</small></button><button data-act="go" data-to="jadwal">Jadwal Shift<small>Besok: ${(v=>jdTx(v,1)+(jdJam(v)?', '+jdJam(v):''))(jdOf(S.me,addDays(tdy(),1)))}</small></button><button data-act="go" data-to="izin">Izin, Cuti & Peringatan<small>${(x=>`Sisa cuti: ${izSisa(x.q).toLowerCase()} · sakit ${x.sakit} hari tahun ini`)(izSum(S.me))}</small></button><button data-act="go" data-to="lembur">Lembur<small>${(x=>x.hari?`${x.jam} jam bulan ini · upah ${rupiah(x.rp)}`:'Ajukan lembur dan lihat upahnya')(lbOf(S.me,tdy().slice(0,7)))}</small></button><button data-act="go" data-to="pay">Gaji Saya<small>${mySlips().length?'Slip terakhir: '+monthLabel(mySlips()[0].month):'Belum ada slip'}</small></button><button data-act="go" data-to="info">Panduan Tunjangan<small>${(k=>GOLS[k.g]?`Lulus ${golLabel(GOLS[k.g])}, tunjangan naik ${rupiah(skillSum(skN(k.g+1))-skillSum(k))} per bulan`:'Lihat semua hitungan')(skillOf(S.me,tdy().slice(0,7)))}</small></button></div></section>`;
+  return izNote()+fixNote()+`<h2>Halo, ${esc(nm(S.me))}</h2>`+absCard()+jdCard()+lbCard()+ordBoard()+`<section class="sec"><p class="muted">Pilih menu.</p><div class="menu2"><button class="pri" data-act="go" data-to="tes">Tes Level Karyawan<small>${esc(LVNAME[L])} · ${esc(posLabel(S.me))}</small></button><button class="acc" data-act="go" data-to="target">Target Harian Karyawan<small>Hari ini: ${t?q+' dari '+TARGET+' pcs':'belum diisi'}${bonusOf(q)?' · insentif '+rupiah(bonusOf(q)):''}</small></button><button data-act="go" data-to="express">Order Express<small>${(x=>x.q?`${x.q} pcs bulan ini · insentif ${rupiah(x.rp)}`:'Input order masuk dan pengerjaan')(expOf(S.me,tdy().slice(0,7)))}</small></button><button data-act="go" data-to="jadwal">Jadwal Shift<small>Besok: ${(v=>jdTx(v,1)+(jdJam(v)?', '+jdJam(v):''))(jdOf(S.me,addDays(tdy(),1)))}</small></button><button data-act="go" data-to="izin">Izin, Cuti & Peringatan<small>${(x=>`Sisa cuti: ${izSisa(x.q).toLowerCase()} · sakit ${x.sakit} hari tahun ini`)(izSum(S.me))}</small></button><button data-act="go" data-to="lembur">Lembur<small>${(x=>x.hari?`${x.jam} jam bulan ini · upah ${rupiah(x.rp)}`:'Ajukan lembur dan lihat upahnya')(lbOf(S.me,tdy().slice(0,7)))}</small></button><button data-act="go" data-to="kasbon">Kasbon<small>${kbSmall()}</small></button><button data-act="go" data-to="pay">Gaji Saya<small>${mySlips().length?'Slip terakhir: '+monthLabel(mySlips()[0].month):'Belum ada slip'}</small></button><button data-act="go" data-to="info">Panduan Tunjangan<small>${(k=>GOLS[k.g]?`Lulus ${golLabel(GOLS[k.g])}, tunjangan naik ${rupiah(skillSum(skN(k.g+1))-skillSum(k))} per bulan`:'Lihat semua hitungan')(skillOf(S.me,tdy().slice(0,7)))}</small></button></div></section>`;
 }
 const fixDays=()=>S.daily.filter(d=>d.uid===S.me&&d.st==='perbaiki').sort((a,b)=>a.date<b.date?-1:1);
 const fixNote=()=>fixDays().map(d=>`<div class="note"><b>Manajer minta perbaikan target ${fdate(d.date)}.</b> ${esc(d.mnote)}<div style="margin-top:10px"><button class="acc" data-act="fixday" data-p="${d.date}">Perbaiki</button></div></div>`).join('');
@@ -284,9 +284,9 @@ function vReqs(){
 }
 
 // ---- hapus data (Manajer dan Owner) ----
-const HPK={harian:'Target harian',express:'Pengerjaan express',order:'Order express masuk',absen:'Absensi',lembur:'Lembur',izin:'Izin, cuti, sakit',sp:'Teguran dan SP',minta:'Permintaan ubah jadwal',jadwal:'Jadwal shift seminggu',tes:'Hasil tes',ajuan:'Pengajuan tes',review:'Review performa',laporan:'Laporan ke Owner',gaji:'Slip gaji'};
-const HPT={req:'ajuan',dash:'order',target:'harian',jadwal:'jadwal',lembur:'lembur',izin:'izin',pay:'gaji',staff:'harian'};
-const HPI={order:'Pengerjaan karyawan di nota itu ikut terhapus, jadi insentif expressnya juga hilang.',izin:'Jadwal yang sudah berubah karena hari pengganti tidak kembali sendiri.',minta:'Jadwal yang sudah berubah tidak kembali sendiri.',sp:'Potongan insentif karena SP yang dihapus ikut hilang, selama slip gajinya belum final.',gaji:'Karyawan tidak bisa lagi melihat slip yang dihapus.',harian:'Insentif hari itu ikut hilang.',tes:'Level, tunjangan, dan pekerjaan yang boleh dikerjakan ikut berubah.',lembur:'Upah lemburnya ikut hilang.'};
+const HPK={harian:'Target harian',express:'Pengerjaan express',order:'Order express masuk',absen:'Absensi',lembur:'Lembur',izin:'Izin, cuti, sakit',sp:'Teguran dan SP',minta:'Permintaan ubah jadwal',jadwal:'Jadwal shift seminggu',tes:'Hasil tes',ajuan:'Pengajuan tes',review:'Review performa',laporan:'Laporan ke Owner',gaji:'Slip gaji',kasbon:'Kasbon'};
+const HPT={req:'ajuan',dash:'order',target:'harian',jadwal:'jadwal',lembur:'lembur',izin:'izin',pay:'gaji',staff:'harian',kasbon:'kasbon'};
+const HPI={order:'Pengerjaan karyawan di nota itu ikut terhapus, jadi insentif expressnya juga hilang.',izin:'Jadwal yang sudah berubah karena hari pengganti tidak kembali sendiri.',minta:'Jadwal yang sudah berubah tidak kembali sendiri.',sp:'Potongan insentif karena SP yang dihapus ikut hilang, selama slip gajinya belum final.',gaji:'Karyawan tidak bisa lagi melihat slip yang dihapus.',harian:'Insentif hari itu ikut hilang.',tes:'Level, tunjangan, dan pekerjaan yang boleh dikerjakan ikut berubah.',lembur:'Upah lemburnya ikut hilang.',kasbon:'Sisa kasbon yang dihapus tidak dipotong lagi dari gaji.'};
 const hpLink=()=>HPT[S.tab]?`<p class="small muted" style="margin-top:24px">Ada data yang salah? <button class="lnk" data-act="hp" data-k="${S.tab==='izin'&&S.izt==='p'?'sp':HPT[S.tab]}">Hapus data</button></p>`:'';
 function hpBuka(k){S.hp={k,m:tdy().slice(0,7),u:'',rows:null,ars:null,sel:new Set(),from:S.tab==='hapus'?S.hp.from:S.tab};S.tab='hapus';hpLoad()}
 async function hpLoad(){
@@ -299,7 +299,7 @@ const hpBtn=()=>S.hp.sel.size?`Hapus ${S.hp.sel.size} data yang dipilih`:'Pilih 
 function vHapus(){
   const h=S.hp,ms=[];for(let d=tdy().slice(0,7)+'-01',i=0;i<13;i++){ms.push(d.slice(0,7));d=addDays(d,-1).slice(0,7)+'-01'}
   const nx=addDays(tdy().slice(0,7)+'-28',7).slice(0,7),l=h.rows?hpAda():[],us=[...new Map((h.rows||[]).filter(r=>r.uid).map(r=>[r.uid,r.n]))];
-  let o=`<p><button class="lnk" data-act="go" data-to="${esc(h.from||'staff')}">← Kembali</button></p><section class="sec"><h2>Hapus data</h2><p class="muted">Pilih jenis datanya, centang yang salah, lalu hapus. Data yang dihapus masih bisa dikembalikan dari daftar di bawah.</p><div class="row"><div><label class="f" for="hpK">Jenis data</label><select id="hpK" data-hp="k">${Object.keys(HPK).map(k=>`<option value="${k}" ${k===h.k?'selected':''}>${HPK[k]}</option>`).join('')}</select></div><div><label class="f" for="hpM">Bulan</label><select id="hpM" data-hp="m"><option value="">Semua bulan</option>${[nx,...ms].map(m=>`<option value="${m}" ${m===h.m?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></div><div><label class="f" for="hpU">Karyawan</label><select id="hpU" data-hp="u"><option value="">Semua</option>${us.map(([u,n])=>`<option value="${esc(u)}" ${u===h.u?'selected':''}>${esc(n)}</option>`).join('')}</select></div></div>`;
+  let o=`<p><button class="lnk" data-act="go" data-to="${esc(h.from||'staff')}">← Kembali</button></p><section class="sec"><h2>Hapus data</h2><p class="muted">Pilih jenis datanya, centang yang salah, lalu hapus. Data yang dihapus masih bisa dikembalikan dari daftar di bawah.</p><div class="row"><div><label class="f" for="hpK">Jenis data</label><select id="hpK" data-hp="k">${Object.keys(HPK).filter(k=>k!=='kasbon'||S.own).map(k=>`<option value="${k}" ${k===h.k?'selected':''}>${HPK[k]}</option>`).join('')}</select></div><div><label class="f" for="hpM">Bulan</label><select id="hpM" data-hp="m"><option value="">Semua bulan</option>${[nx,...ms].map(m=>`<option value="${m}" ${m===h.m?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></div><div><label class="f" for="hpU">Karyawan</label><select id="hpU" data-hp="u"><option value="">Semua</option>${us.map(([u,n])=>`<option value="${esc(u)}" ${u===h.u?'selected':''}>${esc(n)}</option>`).join('')}</select></div></div>`;
   if(!h.rows)return o+'<p class="muted">Memuat data…</p></section>';
   if(h.err)return o+`<div class="note">${esc(h.err)}</div></section>`;
   o+=l.length?`<label class="chk" style="margin:18px 0 6px"><input type="checkbox" data-hpall ${l.every(r=>h.sel.has(r.id))?'checked':''}> Pilih semua (${l.length})</label><div class="hpl">${l.map(r=>`<label class="chk"><input type="checkbox" data-hpc="${esc(r.id)}" ${h.sel.has(r.id)?'checked':''}><span>${r.n?`<b>${esc(r.n)}</b> · `:''}${h.k==='gaji'?monthLabel(r.d.slice(0,7)):fdate(r.d)}<br><span class="small muted">${esc(r.t)}</span></span></label>`).join('')}</div>${h.rows.length===300?'<p class="small muted">Hanya 300 data terbaru yang tampil. Pilih bulan untuk melihat yang lain.</p>':''}${HPI[h.k]?`<p class="small">${HPI[h.k]}</p>`:''}<p><button class="pri" id="hpGo" data-act="hpdel" ${h.sel.size?'':'disabled'}>${hpBtn()}</button></p>`:'<div class="empty" style="margin-top:18px">Tidak ada data.</div>';
@@ -907,6 +907,72 @@ $('#dlg').addEventListener('click',async e=>{
   b.disabled=true;try{await call(fn,S.auth,arg);toast(ok);closeG();await load()}catch(x){toast(msg(x));b.disabled=false}
 });
 
+// ---- kasbon: karyawan mengajukan, Owner memutuskan, potongannya masuk hitungan gaji ----
+const KB=()=>S.pay.kb||{rows:[],due:{}};
+const kbSisa=r=>r.st==='acc'?Math.max(0,r.jml-r.paid):0;
+const kbWait=()=>S.own?KB().rows.filter(r=>!r.st):[];
+const kbDue=(uid,m)=>((KB().due||{})[uid]||{})[m]||[];
+// Sama dengan server: potongan sebatas gaji yang tersisa
+const kbCap=(l,left)=>l.map(x=>{const rp=Math.min(x.rp,Math.max(0,left));left-=rp;return{...x,rp,sisa:x.sisa-rp}}).filter(x=>x.rp>0);
+const kbSum=l=>(l||[]).reduce((a,x)=>a+x.rp,0);
+const kbKe=x=>x.dari>1?`potongan ke-${x.ke} dari ${x.dari}`:'dipotong sekaligus';
+const kbPlus=(m,n)=>{const[y,b]=m.split('-').map(Number),d=new Date(y,b-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const kbChip=r=>!r.st?'<span class="chip c-wait">Menunggu Owner</span>':r.st==='tolak'?'<span class="chip c-bad">Ditolak</span>':r.st==='tutup'?'<span class="chip c-none">Ditutup</span>':kbSisa(r)?'<span class="chip c-ok">Disetujui</span>':'<span class="chip c-ok">Lunas</span>';
+const kbCara=n=>n>1?`diangsur ${n} bulan`:'dipotong sekaligus';
+function kbPlan(r){const s=kbSisa(r);if(!s)return'';const n=Math.ceil(s/r.ang);return n>1?`${rupiah(r.ang)} per bulan, ${n} kali lagi`:`${rupiah(s)}, satu kali potong`}
+function kbTable(rows,who){
+  return `<div class="scroll"><table class="stack"><thead><tr>${who?'<th>Nama</th>':''}<th>Tanggal</th><th>Kasbon</th><th>Sisa</th><th>Potongan gaji</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr>${who?`<td><b>${esc(nm(r.uid))}</b></td>`:''}<td>${fdate(r.date)}</td><td><b>${rupiah(r.st&&r.jml?r.jml:r.minta)}</b>${r.jml&&r.jml<r.minta?`<div class="small muted">Diajukan ${rupiah(r.minta)}</div>`:''}<div class="small">${esc(r.why)}</div></td><td>${r.st==='acc'?rupiah(kbSisa(r)):'–'}</td><td>${r.st==='acc'?(kbPlan(r)||'Selesai')+(kbSisa(r)?`<div class="small muted">Mulai gaji ${monthLabel(r.mulai)}</div>`:''):!r.st?`<span class="small muted">Usul: ${kbCara(r.usul)}</span>`:'–'}</td><td>${kbChip(r)}${r.note?`<div class="small">${esc(r.note)}</div>`:''}</td><td>${S.own&&(!r.st||kbSisa(r))?`<button ${r.st?'':'class="acc"'} data-act="kbcek" data-id="${esc(r.id)}">${r.st?'Ubah':'Cek'}</button>`:!r.st&&r.uid===S.me?`<button data-act="kbdel" data-id="${esc(r.id)}">Batalkan</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const kbUrut=l=>[...l].sort((a,b)=>a.date<b.date?1:-1);
+const kbSmall=()=>{const l=KB().rows,s=l.reduce((a,r)=>a+kbSisa(r),0),x=kbUrut(l)[0];return l.some(r=>!r.st)?'Menunggu keputusan Owner':s?`Sisa ${rupiah(s)}`:x&&x.st==='tolak'?'Pengajuan terakhir ditolak, lihat alasannya':'Ajukan kasbon ke Owner'};
+function vKasbon(){
+  const l=kbUrut(KB().rows),w=l.some(r=>!r.st),s=l.reduce((a,r)=>a+kbSisa(r),0),n=l.filter(kbSisa).reduce((a,r)=>a+Math.min(r.ang,kbSisa(r)),0);
+  return `<p><button class="lnk" data-act="go" data-to="home">← Menu</button></p><section class="sec"><h2>Kasbon</h2>${tiles([['Sisa kasbon',rupiah(s)],['Potongan gaji per bulan',rupiah(n)]])}<div class="acts" style="margin:14px 0">${w?'<p class="muted" style="margin:0">Pengajuanmu sedang menunggu keputusan Owner.</p>':'<button class="acc" data-act="kbnew">Ajukan kasbon</button>'}</div>${l.length?kbTable(l):'<div class="empty">Belum ada kasbon.</div>'}<p class="small muted">Owner yang menentukan jumlah, angsuran, dan bulan mulai dipotong. Potongannya otomatis masuk ke hitungan gaji.</p></section>`;
+}
+function kbBoss(){
+  if(S.pay.lock)return pinLock();const l=kbUrut(KB().rows),w=l.filter(r=>!r.st).reverse(),j=l.filter(kbSisa),x=l.filter(r=>r.st&&!kbSisa(r));
+  return `<section class="sec"><h2>Kasbon karyawan</h2>${tiles([['Pengajuan menunggu keputusan',w.length],['Total sisa kasbon',rupiah(j.reduce((a,r)=>a+kbSisa(r),0))]])}</section><section class="sec"><h2>Menunggu keputusan</h2>${w.length?kbTable(w,1):'<div class="empty">Tidak ada pengajuan baru.</div>'}</section><section class="sec"><h2>Sedang berjalan</h2>${j.length?kbTable(j,1):'<div class="empty">Tidak ada kasbon berjalan.</div>'}</section>${x.length?`<section class="sec"><h2>Selesai dan ditolak</h2>${kbTable(x,1)}</section>`:''}`;
+}
+const kbAlert=()=>kbWait().length&&S.tab!=='kasbon'?`<div class="note"><b>${kbWait().length} pengajuan kasbon menunggu keputusan Owner.</b><div style="margin-top:10px"><button class="acc" data-act="go" data-to="kasbon">Buka kasbon</button></div></div>`:'';
+function openKbNew(){
+  openDlg(`<div class="ghd"><h2 style="margin:0">Ajukan kasbon</h2><button data-kb="close">Tutup</button></div><label class="f" for="kbJ" style="margin-top:14px">Jumlah (Rp)</label><input id="kbJ" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Misalnya 500.000"><label class="f" for="kbW" style="margin-top:14px">Keperluan</label><textarea id="kbW" maxlength="300" placeholder="Misalnya: biaya sekolah anak"></textarea><label class="f" for="kbK" style="margin-top:14px">Usul pembayaran</label><select id="kbK"><option value="1">Dipotong sekaligus</option>${[2,3,4,5,6,8,10,12].map(n=>`<option value="${n}">Diangsur ${n} bulan</option>`).join('')}</select><p class="small muted">Keputusan akhir ada di Owner.</p><div class="gfoot"><button class="pri" data-kb="send">Kirim ke Owner</button></div>`);
+}
+let K=null;
+const kbNum=v=>+String(v||'').replace(/\D/g,'')||0;
+function openKbCek(r){
+  if(!r)return;const b=r.st==='acc',t=tdy().slice(0,7),fin=m=>{const s=slipOf(r.uid,m);return s&&s.status==='final'};K=r;
+  const ms=[0,1,2,3].map(n=>kbPlus(t,n));if(b&&!ms.includes(r.mulai))ms.unshift(r.mulai);const sel=b?r.mulai:fin(t)?ms[1]:t,opt=[1,2,3,4,6,12],u=b?0:r.usul,rt=rateOf(r.uid),lain=KB().rows.filter(x=>x.uid===r.uid&&x.id!==r.id).reduce((a,x)=>a+kbSisa(x),0);if(!b&&!opt.includes(u))opt.push(u);opt.sort((x,y)=>x-y);
+  openDlg(`<div class="ghd"><h2 style="margin:0">Kasbon ${esc(nm(r.uid))}</h2><button data-kb="close">Tutup</button></div><p><b>${rupiah(r.minta)}</b> · diajukan ${fdate(r.date)}<br>Keperluan: ${esc(r.why)}<br>Usul karyawan: ${kbCara(r.usul)}</p>${b?`<p>Sudah dipotong ${rupiah(r.paid)}, sisa <b>${rupiah(kbSisa(r))}</b>.</p>`:''}${lain?`<p><b>Masih ada kasbon lain dengan sisa ${rupiah(lain)}.</b></p>`:''}${rt&&rt.on?'':'<div class="note">Karyawan ini belum dicentang di menu Gaji. Kasbonnya baru terpotong setelah gajinya dihitung di aplikasi.</div>'}
+  <label class="f" for="kbJ">Jumlah yang disetujui (Rp)</label><input id="kbJ" type="text" inputmode="numeric" maxlength="12" autocomplete="off" value="${Number(b?r.jml:r.minta).toLocaleString('id-ID')}">
+  <div class="f" style="font-weight:600;font-size:14px;margin-top:16px">Cara potong ${b?'sisa kasbon':'gaji'}</div><div class="catgrid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${opt.map(n=>`<label class="chk panel" style="padding:10px 12px"><input type="radio" name="kbK" value="${n}" ${n===u?'checked':''}> ${n>1?`Angsur ${n} bulan`:'Potong sekaligus'}</label>`).join('')}<label class="chk panel" style="padding:10px 12px"><input type="radio" name="kbK" value="x" ${b?'checked':''}> Nominal sendiri</label></div>
+  <div id="kbAx" ${b?'':'hidden'}><label class="f" for="kbA" style="margin-top:14px">Potongan per bulan (Rp)</label><input id="kbA" type="text" inputmode="numeric" maxlength="12" autocomplete="off" value="${b?Number(r.ang).toLocaleString('id-ID'):''}"></div>
+  <label class="f" for="kbM" style="margin-top:14px">Mulai dipotong dari gaji</label><select id="kbM">${ms.map(m=>`<option value="${m}" ${m===sel?'selected':''}>${monthLabel(m)}${fin(m)?' (slip sudah final)':''}</option>`).join('')}</select>
+  <div class="panel" id="kbP" style="margin-top:14px"></div>
+  <label class="f" for="kbN" style="margin-top:14px">Catatan untuk karyawan (wajib kalau ${b?'ditutup':'ditolak'})</label><textarea id="kbN" maxlength="300">${b?esc(r.note):''}</textarea>${b?'<p class="small muted">Tutup kasbon kalau sisanya dibayar tunai atau kasbonnya tidak jadi. Setelah ditutup, gaji tidak dipotong lagi.</p>':''}
+  <div class="gfoot"><button data-kb="${b?'tutup':'tolak'}">${b?'Tutup kasbon':'Tolak'}</button><button class="pri" data-kb="acc">${b?'Simpan perubahan':'ACC kasbon'}</button></div>`);kbPrev();
+}
+// Jumlah, potongan per bulan, dan lama angsuran dari pilihan Owner. Potongan dibulatkan ke atas ke Rp1.000
+function kbHit(){
+  const j=kbNum($('#kbJ').value),s=j-K.paid,v=document.querySelector('[name=kbK]:checked')?.value,a=v==='x'?kbNum($('#kbA').value):v==='1'?s:Math.ceil(s/+v/1000)*1000,ang=Math.min(a,s);
+  return{j,s,ang,n:ang>0?Math.ceil(s/ang):0,mulai:$('#kbM').value};
+}
+function kbPrev(){
+  $('#kbAx').hidden=document.querySelector('[name=kbK]:checked')?.value!=='x';const h=kbHit(),p=(rateOf(K.uid)||{rate:{}}).rate.pokok||0;
+  if(h.s<=0||h.ang<=0){$('#kbP').innerHTML='<span class="muted">Isi jumlah dan cara potongnya.</span>';return}
+  const last=h.s-h.ang*(h.n-1),m0=h.mulai<tdy().slice(0,7)?tdy().slice(0,7):h.mulai;
+  $('#kbP').innerHTML=(h.n>1?`<b>${rupiah(h.ang)} per bulan, ${h.n} kali</b><div class="small">Mulai gaji ${monthLabel(m0)}, selesai ${monthLabel(kbPlus(m0,h.n-1))}.${last<h.ang?` Potongan terakhir ${rupiah(last)}.`:''}</div>`:`<b>${rupiah(h.s)}, sekali potong</b><div class="small">Dipotong dari gaji ${monthLabel(m0)}.</div>`)+(p&&h.ang>p/2?`<div class="small" style="margin-top:6px"><b>Potongannya lebih dari setengah gaji pokok (${rupiah(p)}).</b></div>`:'');
+}
+$('#dlg').addEventListener('input',e=>{const t=e.target;if(['kbJ','kbA'].includes(t.id)){const n=kbNum(t.value);t.value=n?n.toLocaleString('id-ID'):''}if(K&&$('#kbP')&&(t.name==='kbK'||['kbJ','kbA','kbM'].includes(t.id)))kbPrev()});
+$('#dlg').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-kb]');if(!b)return;const a=b.dataset.kb;let fn,arg,ok;
+  if(a==='close'){K=null;closeG();return}
+  if(a==='send'){arg={jml:kbNum($('#kbJ').value),why:$('#kbW').value.trim(),kali:+$('#kbK').value};if(arg.jml<10000){toast('Isi jumlah kasbon, paling sedikit Rp 10.000.');return}if(arg.why.length<5){toast('Tulis keperluan kasbonnya.');return}fn='api_kasbon';ok='Pengajuan kasbon terkirim ke Owner.'}
+  else{const note=$('#kbN').value.trim(),h=kbHit();fn='api_kasbonCek';arg={id:K.id,act:a,note};
+    if(a==='acc'){if(h.s<=0||h.ang<=0){toast('Isi jumlah dan cara potongnya dulu.');return}Object.assign(arg,{jml:h.j,ang:h.ang,mulai:h.mulai});ok=K.st?'Kasbon diubah.':'Kasbon disetujui.'}
+    else{if(note.length<5){toast('Tulis alasannya supaya karyawan tahu.');$('#kbN').focus();return}ok=a==='tolak'?'Kasbon ditolak.':'Kasbon ditutup.'}}
+  b.disabled=true;try{await call(fn,S.auth,arg);toast(ok);K=null;closeG();await load()}catch(x){toast(msg(x));b.disabled=false}
+});
+
 // ---- performa ----
 const PK={harian:'Harian',mingguan:'Mingguan',bulanan:'Bulanan',level:'Level'};
 let R=null;
@@ -1029,7 +1095,7 @@ function payMonths(){const t=tdy().slice(0,7);const d=parseYmd(t+'-01');d.setMon
 const HADIR={rp:100000,maks:4};
 function hadirOf(n,m){const p=m.split('-').map(Number),min=new Date(p[0],p[1],0).getDate()-HADIR.maks;return{n:num(n),min,rp:num(n)>=min?HADIR.rp:0}}
 const hadirNote=x=>`Masuk ${String(x.n).replace('.',',')} hari, syarat minimal ${x.min} hari`;
-function payCalc(d,inc,sk,m,bl,ex,pt){const base=PAYC.reduce((a,c)=>a+payAmt(c[0],d.rate[c[0]],d.qty[c[0]]),0);const skill=skillSum(sk);const gross=base+inc+skill+hadirOf(d.qty.absen,m).rp+bl.rp+ex.rp-pt.tot+num(d.bonus);const cut=num(d.kasbon)+num(d.denda);return{base,inc:inc+bl.rp+ex.rp-pt.tot,skill,gross,cut,net:gross-cut}}
+function payCalc(d,inc,sk,m,bl,ex,pt,due){const base=PAYC.reduce((a,c)=>a+payAmt(c[0],d.rate[c[0]],d.qty[c[0]]),0);const skill=skillSum(sk);const gross=base+inc+skill+hadirOf(d.qty.absen,m).rp+bl.rp+ex.rp-pt.tot+num(d.bonus);const lain=num(d.kasbon)+num(d.denda),kb=kbCap(due||[],gross-lain),cut=lain+kbSum(kb);return{kb,base,inc:inc+bl.rp+ex.rp-pt.tot,skill,gross,cut,net:gross-cut}}
 // Kehadiran sebulan dari absensi dan menu Izin & SP, dihitung di server
 const hdOf=(uid,m)=>(S.pay.auto&&S.pay.auto[uid]||{})[m];
 const tgls=a=>a.map(d=>+d.slice(8)).join(', ');
@@ -1072,7 +1138,8 @@ function slipHtml(s){
   if(d.hadir)h+=line('Tunjangan kehadiran',hadirNote(d.hadir),rupiah(d.hadir.rp));
   if(d.bonus)h+=line('Bonus lain',esc(d.bonusNote||''),rupiah(d.bonus));
   h+=line('<b>Gaji kotor</b>','','<b>'+rupiah(s.gross)+'</b>');
-  if(d.kasbon)h+=line('Kasbon','','− '+rupiah(d.kasbon));
+  for(const x of d.kb||[])h+=line('Kasbon '+fdate(x.tgl),kbKe(x)+', sisa '+rupiah(x.sisa),'− '+rupiah(x.rp));
+  if(d.kasbon)h+=line((d.kb||[]).length?'Kasbon lain':'Kasbon','','− '+rupiah(d.kasbon));
   if(d.denda)h+=line('Denda','','− '+rupiah(d.denda));
   h+=line('<b>Gaji bersih</b>','','<b>'+rupiah(s.net)+'</b>');
   return h+'</tbody></table></div>'+(d.note?`<p class="small muted">Catatan: ${esc(d.note)}</p>`:'');
@@ -1082,21 +1149,23 @@ function vPayMine(){
   const m=tdy().slice(0,7),b=monthSum(S.me,m).bonus,has=mySlips(),k=skillOf(S.me,m);
   return `<section class="sec"><h2>Gaji saya</h2><p><button data-act="go" data-to="info">Lihat panduan tunjangan</button></p><div class="tiles"><div class="tile"><b>${rupiah(b)}</b><span>Insentif target harian ${monthLabel(m)} sejauh ini</span></div><div class="tile"><b>${rupiah(bulanOf(S.me,m).rp)}</b><span>Insentif bulanan, ${bulanOf(S.me,m).n} pcs dari target ${bulanTgt(m)} pcs</span></div><div class="tile"><b>${rupiah(expOf(S.me,m).rp)}</b><span>Insentif express, ${expOf(S.me,m).q} pcs</span></div>${(x=>x.tot?`<div class="tile"><b>− ${rupiah(x.tot)}</b><span>Potongan insentif karena ${potKet(x)}</span></div>`:'')(potOf(S.me,m))}<div class="tile"><b>${rupiah(lbOf(S.me,m).rp)}</b><span>Upah lembur, ${lbOf(S.me,m).jam} jam</span></div><div class="tile"><b>${rupiah(skillSum(k))}</b><span>Tunjangan skill dan jabatan ${monthLabel(m)}</span></div></div><details class="lv" data-key="skill" ${S.open.skill?'open':''}><summary><span>Rincian tunjangan skill dan jabatan</span><span>${rupiah(skillSum(k))}</span></summary><div style="padding:8px 14px 14px">${skillTable(k)}</div></details><p class="small muted">Tunjangan kehadiran ${rupiah(HADIR.rp)} dibayar kalau libur maksimal ${HADIR.maks} kali dalam sebulan.</p>${has.length?slipList():'<div class="empty">Belum ada slip gaji. Slip muncul di sini setelah difinalkan Manajer atau Owner.</div>'}</section>`;
 }
+const pinLock=()=>`<section class="sec"><h2>Ganti PIN dulu</h2><div class="panel" style="max-width:480px"><p>Akun ini masih memakai PIN awal yang mudah ditebak. Ganti PIN untuk membuka data gaji dan kasbon.</p><label class="f" for="myPin">PIN baru (4–8 angka)</label><input id="myPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"><div style="margin-top:14px"><button class="acc" data-act="paypin">Ganti PIN</button></div></div></section>`;
 function vPayMgr(){
-  if(S.pay.lock)return `<section class="sec"><h2>Ganti PIN dulu</h2><div class="panel" style="max-width:480px"><p>Akun ini masih memakai PIN awal yang mudah ditebak. Ganti PIN untuk membuka data gaji.</p><label class="f" for="myPin">PIN baru (4–8 angka)</label><input id="myPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"><div style="margin-top:14px"><button class="acc" data-act="paypin">Ganti PIN</button></div></div></section>`;
+  if(S.pay.lock)return pinLock();
   const ms=payMonths(),m=ms.includes(S.payMonth)?S.payMonth:ms[0];S.payMonth=m;
   const all=payStaff(),on=all.filter(s=>rateOf(s.id)?.on||slipOf(s.id,m));
-  const rows=on.map(s=>{const sl=slipOf(s.id,m);const c=sl&&sl.status==='final'?{inc:sl.incentive+(sl.d.bulan?sl.d.bulan.rp:0)+(sl.d.express?sl.d.express.rp:0)-(sl.d.pot?sl.d.pot.tot:0),skill:skillSum(sl.d.skill),gross:sl.gross,cut:sl.cut,net:sl.net}:payCalc(payDraft(s.id,m),incOf(s.id,m),skillOf(s.id,m),m,bulanOf(s.id,m),expOf(s.id,m),potOf(s.id,m));return{s,sl,c}});
+  const rows=on.map(s=>{const sl=slipOf(s.id,m);const c=sl&&sl.status==='final'?{inc:sl.incentive+(sl.d.bulan?sl.d.bulan.rp:0)+(sl.d.express?sl.d.express.rp:0)-(sl.d.pot?sl.d.pot.tot:0),skill:skillSum(sl.d.skill),gross:sl.gross,cut:sl.cut,net:sl.net}:payCalc(payDraft(s.id,m),incOf(s.id,m),skillOf(s.id,m),m,bulanOf(s.id,m),expOf(s.id,m),potOf(s.id,m),kbDue(s.id,m));return{s,sl,c}});
   const done=rows.filter(r=>r.sl);const sum=k=>done.reduce((a,r)=>a+r.c[k],0);
   let h=`<section class="sec"><h2>Gaji · ${monthLabel(m)}</h2><div style="margin-bottom:14px"><label class="f" for="pmSel">Bulan</label><select id="pmSel" style="max-width:240px">${ms.map(x=>`<option value="${x}" ${x===m?'selected':''}>${monthLabel(x)}</option>`).join('')}</select></div>`;
   h+=`<div class="tiles">${[['Total gaji bersih',rupiah(sum('net'))],['Termasuk insentif',rupiah(sum('inc'))],['Termasuk tunjangan skill dan jabatan',rupiah(sum('skill'))],['Sudah dihitung',done.length+' dari '+rows.length]].map(x=>`<div class="tile"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>`;
   h+=rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Nama</th><th>Insentif</th><th>Tunjangan skill dan jabatan</th><th>Gaji kotor</th><th>Potongan</th><th>Gaji bersih</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.s.name)}</b></td><td>${rupiah(r.c.inc)}</td><td>${rupiah(r.c.skill)}</td><td>${r.sl?rupiah(r.c.gross):'–'}</td><td>${r.sl?rupiah(r.c.cut):'–'}</td><td><b>${r.sl?rupiah(r.c.net):'–'}</b></td><td>${r.sl?(r.sl.status==='final'?'<span class="chip c-ok">Final</span>':'<span class="chip c-wait">Draf</span>'):'<span class="chip c-none">Belum dihitung</span>'}</td><td><button data-act="payopen" data-uid="${esc(r.s.id)}">${r.sl&&r.sl.status==='final'?'Lihat slip':'Hitung'}</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Belum ada karyawan yang dipilih. Centang di daftar bawah.</div>';
   h+=`</section><section class="sec"><h2>Karyawan yang dihitung gajinya</h2><p class="small muted">Hanya yang dicentang yang masuk hitungan gaji.</p><div class="catgrid">${all.map(s=>`<label class="chk panel" style="padding:12px"><input type="checkbox" data-paypick="${esc(s.id)}" ${rateOf(s.id)?.on?'checked':''}> ${esc(s.name)}${s.role!=='Karyawan'?' ('+esc(s.role)+')':''}</label>`).join('')}</div></section>`;
+  {const l=kbUrut(KB().rows.filter(kbSisa));if(S.mgr&&l.length)h+=`<section class="sec"><h2>Kasbon yang sedang berjalan</h2><p class="small muted">Disetujui Owner. Potongannya masuk otomatis saat gaji dihitung.</p>${kbTable(l,1)}</section>`}
   if(S.mgr&&mySlips().length)h+=`<section class="sec"><h2>Slip saya</h2>${slipList()}</section>`;
   return h;
 }
 async function payPick(t){t.disabled=true;try{await call('api_payPick',S.auth,t.dataset.paypick,t.checked);await load()}catch(e){toast(msg(e));t.checked=!t.checked;t.disabled=false}}
-function openPay(uid){const m=S.payMonth;P={uid,m,d:payDraft(uid,m),inc:incOf(uid,m),sk:skillOf(uid,m),bl:bulanOf(uid,m),ex:expOf(uid,m),pt:potOf(uid,m)};drawPay();$('#ov').hidden=false;$('#ov').scrollTop=0;document.body.classList.add('lock');setTimeout(()=>$('#dlg button')?.focus(),0)}
+function openPay(uid){const m=S.payMonth;P={uid,m,d:payDraft(uid,m),inc:incOf(uid,m),sk:skillOf(uid,m),bl:bulanOf(uid,m),ex:expOf(uid,m),pt:potOf(uid,m),due:kbDue(uid,m)};drawPay();$('#ov').hidden=false;$('#ov').scrollTop=0;document.body.classList.add('lock');setTimeout(()=>$('#dlg button')?.focus(),0)}
 function drawPay(){
   const s=slipOf(P.uid,P.m),d=P.d;let h=`<div class="ghd"><h2 style="margin:0">${esc(nm(P.uid))} · ${monthLabel(P.m)}</h2><button data-p="close">Tutup</button></div>`;
   if(s&&s.status==='final'){$('#dlg').innerHTML=h+slipHtml(s)+`<div class="gfoot"><div class="small muted">Slip final, terlihat oleh karyawan.</div><button data-p="reopen">Buka lagi untuk diubah</button></div>`;return}
@@ -1112,11 +1181,12 @@ function drawPay(){
   h+=`<div class="gitem"><div class="cl1"><b>Tunjangan skill dan jabatan</b><span>${rupiah(skillSum(P.sk))}</span></div><div class="small muted">Otomatis dari hasil tes: ${P.sk.g} golongan × ${rupiah(P.sk.rg)} + ${P.sk.l} level × ${rupiah(P.sk.rl)} + jabatan ${rupiah(P.sk.j)}.</div><details><summary class="small" style="cursor:pointer">Lihat rincian</summary>${skillTable(P.sk)}</details></div>`;
   h+=`<div class="gitem"><div class="cl1"><b>Tunjangan kehadiran</b><span id="pHadir"></span></div><div class="small muted">Otomatis dari jumlah hari absen, libur maksimal ${HADIR.maks} kali sebulan. <span id="pHadirN"></span>.</div></div>`;
   h+=`<div class="gitem"><b>Bonus lain</b><div class="row">${inp('bonus',d.bonus,'Nominal (Rp)')}<div><label class="f" for="p-bn">Keterangan</label><input id="p-bn" data-pk="bonusNote" maxlength="200" value="${esc(d.bonusNote)}"></div></div></div>`;
-  h+=`<div class="gitem"><b>Potongan</b><div class="row">${inp('kasbon',d.kasbon,'Kasbon (Rp)')}${inp('denda',d.denda,'Denda (Rp)')}</div></div><div class="gitem"><label class="f" for="p-n">Catatan di slip</label><input id="p-n" data-pk="note" maxlength="300" value="${esc(d.note)}"></div>`;
+  if(P.due.length)h+=`<div class="gitem"><b>Kasbon yang disetujui Owner</b><div id="pKb"></div><div class="small muted">Otomatis dari menu Kasbon. Hanya Owner yang bisa mengubah angsurannya.</div></div>`;
+  h+=`<div class="gitem"><b>Potongan lain</b><div class="row">${inp('kasbon',d.kasbon,'Kasbon di luar aplikasi (Rp)')}${inp('denda',d.denda,'Denda (Rp)')}</div></div><div class="gitem"><label class="f" for="p-n">Catatan di slip</label><input id="p-n" data-pk="note" maxlength="300" value="${esc(d.note)}"></div>`;
   h+=`<div class="gfoot"><div><div class="small muted" id="pSum"></div><b id="pNet" style="font-size:20px"></b></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-p="draft">Simpan draf</button><button class="pri" data-p="final">Finalkan slip</button></div></div>`;
   $('#dlg').innerHTML=h;paySums();
 }
-function paySums(){const c=payCalc(P.d,P.inc,P.sk,P.m,P.bl,P.ex,P.pt),hd=hadirOf(P.d.qty.absen,P.m);$('#pHadir').textContent=rupiah(hd.rp);$('#pHadirN').textContent=hadirNote(hd);for(const x of PAYC)$(`#dlg [data-sub="${x[0]}"]`).textContent=rupiah(payAmt(x[0],P.d.rate[x[0]],P.d.qty[x[0]]));$('#pSum').textContent=`Kotor ${rupiah(c.gross)} − potongan ${rupiah(c.cut)}`;$('#pNet').textContent='Bersih '+(c.net<0?'− '+rupiah(-c.net):rupiah(c.net))}
+function paySums(){const c=payCalc(P.d,P.inc,P.sk,P.m,P.bl,P.ex,P.pt,P.due),hd=hadirOf(P.d.qty.absen,P.m);$('#pHadir').textContent=rupiah(hd.rp);$('#pHadirN').textContent=hadirNote(hd);for(const x of PAYC)$(`#dlg [data-sub="${x[0]}"]`).textContent=rupiah(payAmt(x[0],P.d.rate[x[0]],P.d.qty[x[0]]));if($('#pKb'))$('#pKb').innerHTML=P.due.map(x=>{const y=c.kb.find(k=>k.id===x.id);return `<div class="cl1"><span>Kasbon ${fdate(x.tgl)}, ${kbKe(x)}</span><span style="white-space:nowrap">− ${rupiah(y?y.rp:0)}</span></div><div class="small muted">Sisa setelah ini ${rupiah(y?y.sisa:x.sisa)}.${!y||y.rp<x.rp?' Gajinya tidak cukup, kekurangannya dipotong bulan berikutnya.':''}</div>`}).join('');$('#pSum').textContent=`Kotor ${rupiah(c.gross)} − potongan ${rupiah(c.cut)}`;$('#pNet').textContent='Bersih '+(c.net<0?'− '+rupiah(-c.net):rupiah(c.net))}
 $('#dlg').addEventListener('input',e=>{const k=e.target.dataset.pk;if(!P||!k)return;const v=e.target.value,q=k.split('.');if(q[1])P.d[q[0]][q[1]]=num(v);else P.d[k]=['bonusNote','note'].includes(k)?v:num(v);paySums()});
 $('#dlg').addEventListener('click',async e=>{
   const b=e.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p;
@@ -1192,7 +1262,7 @@ $('#app').addEventListener('click',async e=>{
     if(a==='grade'&&r)openGrade(r.uid,r.items||[],r.id);
     if(a==='gradeone')openGrade(b.dataset.uid,[b.dataset.item],null);
     const sure=()=>{if(b.dataset.sure==='1')return true;b.dataset.sure='1';b.textContent='Klik lagi untuk yakin';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent=b.dataset.lbl||'Hapus'}},4000);return false};
-    if(a==='go'){S.tab=b.dataset.to;render();window.scrollTo(0,0)}
+    if(a==='go'){S.tab=b.dataset.to;S.detail=null;render();window.scrollTo(0,0)}
     if(a==='djadd'){S.dj.rows.push({j:'',q:'',p:''});djDraw();return}
     if(a==='djdel'){S.dj.rows.splice(+b.dataset.i,1);djDraw();return}
     if(a==='tdetail'){S.topen=S.topen===b.dataset.uid?null:b.dataset.uid;render()}
@@ -1222,6 +1292,9 @@ $('#app').addEventListener('click',async e=>{
     if(a==='jddel'){if(!sure())return;b.disabled=true;await call('api_jadwalMintaDel',S.auth,b.dataset.id);toast('Permintaan dibatalkan.');await load()}
     if(a==='jdcopy'){const p=jdW(addDays(S.jf.w,-7));for(const u of staffIds())if(p.isi[u])S.jf.isi[u]=p.isi[u].map(v=>spHr([v]).length?'':v);S.jf.dirty=true;render();if(staffIds().some(u=>spHr(p.isi[u]||[]).length))toast('Jam Special day tidak ikut disalin. Isi hari yang masih kosong.')}
     if(a==='jdsave')await jdSave(b);
+    if(a==='kbnew')openKbNew();
+    if(a==='kbcek')openKbCek(KB().rows.find(x=>x.id===b.dataset.id));
+    if(a==='kbdel'){if(!sure())return;b.disabled=true;await call('api_kasbonDel',S.auth,b.dataset.id);toast('Pengajuan dibatalkan.');await load();return}
     if(a==='lbnew')openLbNew(S.lb.rows.find(x=>x.id===b.dataset.id));
     if(a==='lbcek')openLbCek(S.lb.rows.find(x=>x.id===b.dataset.id));
     if(a==='lbdel'){if(!sure())return;b.disabled=true;await call('api_lemburDel',S.auth,b.dataset.id);toast('Pengajuan lembur dihapus.');await load()}
@@ -1368,7 +1441,7 @@ async function doLogin(b){
 function logout(){S.auth=null;S.perf={...S.perf,lv:{},tasks:[],reps:[],reviews:[],reports:[]};S.pay={lock:false,rates:[],slips:[]};S.daily=[];S.jd=JD0;S.iz=IZ0;S.dj=null;S.hp=null;S.kerja={list:[],pend:[]};S.izt='d';S.jw='';S.jf=null;S.lb={cfg:{jam:0,makan:0,lebih:3},rows:[]};S.exp={cfg:[],rows:[],ords:[],now:''};S.abs={cfg:{outlet:[],titik:{},radius:10,tol:5,shift:{}},rows:[]};S.absDay='';S.req=[];S.res=[];S.staff=[];S.detail=null;S.tab='req';try{localStorage.removeItem(KEY)}catch(e){}loadNames_();render()}
 async function loadNames_(){try{S.names_=await call('api_names');if(!S.auth){const app=$('#app');const v=$('#lName')?.value,pin=$('#lPin')?.value;app.innerHTML=vLogin();if(v)$('#lName').value=v;if(pin)$('#lPin').value=pin}}catch(e){toast(msg(e))}}
 function apply(d){
-  if(d.me){S.me=d.me.id;S.mgr=d.me.role==='Manajer';S.own=d.me.role==='Owner';S.view=(S.mgr||S.own)?'mgr':'emp';if(S.own&&S.tab==='req')S.tab='dash';if(S.view==='emp'&&!['home','tes','target','pay','info','express','absen','lembur','jadwal','izin'].includes(S.tab))S.tab='home';S.names[d.me.id]=d.me.name}
+  if(d.me){S.me=d.me.id;S.mgr=d.me.role==='Manajer';S.own=d.me.role==='Owner';S.view=(S.mgr||S.own)?'mgr':'emp';if(S.own&&S.tab==='req')S.tab='dash';if(S.view==='emp'&&!['home','tes','target','pay','info','express','absen','lembur','jadwal','izin','kasbon'].includes(S.tab))S.tab='home';S.names[d.me.id]=d.me.name}
   if(d.staff){S.staff=d.staff;for(const x of d.staff)S.names[x.id]=x.name}
   if(d.req)S.req=d.req;if(d.res)S.res=d.res;if(d.daily)S.daily=d.daily;if(d.pay)S.pay=d.pay;if(d.perf)S.perf=d.perf;if(d.exp){S.exp=d.exp;S.expAt=Date.now()}if(d.abs)S.abs=d.abs;if(d.lb)S.lb=d.lb;if(d.jd)S.jd=d.jd;if(d.iz)S.iz=d.iz;if(d.kerja)S.kerja=d.kerja;if(d.today)S.srvToday=d.today;
 }
